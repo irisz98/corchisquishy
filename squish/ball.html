@@ -972,8 +972,7 @@ function updateDents(dt){
     else { S.pressure=Math.max(0,S.pressure-dt*.5); waxShell.scale.setScalar(1); }
     updateBlendUI();
     if(S.pressure>=1){ // the burst moment
-      S.burst=true; bloomV=9; burstShell(); SND.play('coreBurst'); SND.haptic([35,30,20]);
-      if(navigator.vibrate) navigator.vibrate([30,30,60]); popText('CRACK! 💥'); jv+=1.4;
+      S.burst=true; bloomV=9; burstShell(); SND.play('coreBurst'); SND.haptic([35,30,60],true); popText('CRACK! 💥'); jv+=1.4;
       for(let f=0;f<coreCrack.length;f++) coreCrack[f]=rnd(.2,.7); paintCore(); dirty=true;
       if(S.mixin==='perlite') SND.play('perlite',{at:.12});
       if(S.mixin==='pop' && !S.popped) setTimeout(burst,120);

@@ -255,7 +255,26 @@ export function play(name, p = {}) {
   const vary = c.createGain(); vary.connect(g);
   try { r.fn(c, vary, now + .005 + (p.at || 0), p); } catch (e) { }
 }
-export const haptic = ms => { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { } };
+// haptics: Android vibrates; iPhone has no vibrate API, but since iOS 18 toggling a native
+// <input type="checkbox" switch> plays the system tick, and Safari only allows it inside a user gesture.
+// So on iPhone we tick at once when the page still holds the gesture, otherwise on the very next touch.
+let swLabel = null, hapticArmed = false;
+function iosTick() {
+  if (!swLabel) { if (!document.body) return;
+    const id = 'hapticSwitch', inp = document.createElement('input'); inp.type = 'checkbox'; inp.setAttribute('switch', ''); inp.id = id;
+    swLabel = document.createElement('label'); swLabel.htmlFor = id; swLabel.setAttribute('aria-hidden', 'true');
+    for (const el of [inp, swLabel]) { el.style.cssText = 'position:fixed;left:-99px;top:0;width:1px;height:1px;opacity:0;pointer-events:none'; el.tabIndex = -1; document.body.appendChild(el); } }
+  swLabel.click();
+}
+const canVibrate = () => typeof navigator.vibrate === 'function';
+export const haptic = (ms, strong = false) => {
+  if (canVibrate()) { try { navigator.vibrate(ms); } catch (e) { } return; }
+  if (!strong) return;                     // light ticks stay Android-only, so iPhones don't tick on every crackle
+  const ua = navigator.userActivation;
+  if (!ua || ua.isActive) iosTick(); else hapticArmed = true;
+};
+for (const ev of ['pointerdown', 'pointerup', 'touchend'])
+  addEventListener(ev, () => { if (hapticArmed) { hapticArmed = false; iosTick(); } }, { capture: true, passive: true });
 
 // ---------- calibration (run in a browser: renders every recipe offline and measures it) ----------
 export async function measure(name, p = { amt: .5 }, runs = 8) {
