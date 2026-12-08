@@ -119,8 +119,10 @@ export const R = {
   shatter: { tier: 'peak', fn: (c, d, t) => { crackle(c, stereo(c, d, -.5), t, .32, { rate: 140, hp: 1400, bp: [3200, .7], lp: 9500, curve: x => Math.pow(1 - x, 1.5) });
              crackle(c, stereo(c, d, .5), t + .02, .32, { rate: 140, hp: 1400, bp: [3600, .7], lp: 9500, curve: x => Math.pow(1 - x, 1.5) });
              crackle(c, d, t, .2, { rate: 60, clickMs: [1, 5], hp: 200, bp: [900, 1], lp: 2200, amp: .7 }); body(c, d, t, .2, { lo: 160, hi: 260, amp: .3, thump: 70, thumpAmp: .2 }); } },
-  clay:    { tier: 'mat', fn: (c, d, t, p) => { const k = p.short ? .6 : 1; body(c, d, t, .34 * k, { lo: 200, hi: 560, amp: 1, thump: p.short ? 0 : 85, thumpAmp: .18 });
-             crackle(c, d, t + .03, .25 * k, { rate: 25, hp: 1500, bp: [2500, .8], lp: 5000, amp: .25 }); } },
+  // clay: fine dry crumbs are the star; the low press is a short, quiet base that fades on fast repeats (p.fat)
+  clay:    { tier: 'mat', steady: true, fn: (c, d, t, p) => { const k = p.short ? .6 : 1, base = db(-10 * (p.fat || 0));
+             body(c, d, t, .2 * k, { lo: 200, hi: 480, amp: .55 * base, thump: (p.short || (p.fat || 0) > .25) ? 0 : 85, thumpAmp: .1 * base });
+             crackle(c, d, t + .01, .3 * k, { rate: 85, clickMs: [.5, 2], seedAmp: [.35, .9], hp: 1200, bp: [2400, .8], lp: 5200, amp: .9, curve: x => Math.sin(Math.PI * Math.min(1, x * 1.2)) }); } },
   // thick petroleum jelly: slow, low, dense press with a few soft sticky smacks; no bright bubbles
   vaseline:{ tier: 'mat', fn: (c, d, t, p) => { const k = p.short ? .6 : 1;
              body(c, d, t, .42 * k, { lo: 130, hi: 300, amp: 1, thump: p.short ? 0 : 75, thumpAmp: .14 });
@@ -128,8 +130,10 @@ export const R = {
              const n = p.short ? 2 : 3 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) tack(c, d, t + rnd(.05, .38 * k), rnd(380, 760), rnd(.12, .25)); } },
   flour:   { tier: 'mat', fn: (c, d, t, p) => { const k = p.short ? .6 : 1; hiss(c, d, t, .38 * k, [biq(c, 'highpass', 180, .5), biq(c, 'lowpass', 900, .6)], [[0, 0], [.3, 1], [.7, .7], [1, 0]], 1.6);
              crackle(c, d, t, .34 * k, { rate: 160, clickMs: [.2, .8], hp: 2500, bp: null, lp: 6000, amp: .22, seedAmp: [.1, .5] }); } },
-  coconut: { tier: 'mat', fn: (c, d, t, p) => { const k = p.short ? .6 : 1; squelch(c, d, t, .5 * k, { f0: 320, f1: 620, q: 4, flutter: .35, lp: 1600 });
-             body(c, d, t, .45 * k, { lo: 150, hi: 380, amp: .7, thump: p.short ? 0 : 70, thumpAmp: .15 }); } },
+  // slow-rise coconut oil: a soft, creamy fine crackle (like pressing firm butter) over a quiet low base that fades on fast repeats
+  coconut: { tier: 'mat', steady: true, fn: (c, d, t, p) => { const k = p.short ? .6 : 1, base = db(-10 * (p.fat || 0));
+             body(c, d, t, .26 * k, { lo: 150, hi: 360, amp: .5 * base, thump: 0 });
+             crackle(c, d, t + .02, .4 * k, { rate: 140, clickMs: [.4, 1.4], hp: 900, bp: [1800, .7], lp: 3600, amp: .9, seedAmp: [.3, .7], curve: x => Math.sin(Math.PI * x) }); } },
   blocks:  { tier: 'mat', fn: (c, d, t, p) => { const n = p.short ? 2 + (Math.random() * 2 | 0) : 4 + (Math.random() * 3 | 0);
              for (let i = 0; i < n; i++) { const tt = t + i * rnd(.025, .06), f = rnd(1300, 2400); const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = f;
                const g = c.createGain(); g.gain.setValueAtTime(.0001, tt); g.gain.exponentialRampToValueAtTime(rnd(.08, .16), tt + .002); g.gain.exponentialRampToValueAtTime(.0001, tt + .03);
@@ -160,11 +164,11 @@ export const R = {
 };
 
 // calibration gains (linear) measured by calibrate(): bring each recipe to its tier's loudness
-export let CAL = {"tap":0.4948,"step":0.2733,"select":0.5945,"scoop":0.1218,"undo":0.433,"nope":0.3368,"shutter":0.3449,"start":0.3499,"seal":0.2387,"drip":0.4567,"dipIn":0.1367,"dipOut":0.4178,"crack":0.1213,"shatter":0.1413,"clay":0.1374,"vaseline":0.1576,"flour":0.1425,"coconut":0.1397,"blocks":0.6447,"peel":0.4894,"ballVaseline":0.1669,"slush":0.1329,"slime":0.2289,"stretch":0.2954,"coreCrack":0.1296,"coreBurst":0.1785,"perlite":0.1109,"pop":0.4737,"knead":0.1237};
+export let CAL = {"tap":0.4948,"step":0.2733,"select":0.5945,"scoop":0.1218,"undo":0.433,"nope":0.3368,"shutter":0.3449,"start":0.3499,"seal":0.2387,"drip":0.4567,"dipIn":0.1367,"dipOut":0.4178,"crack":0.1213,"shatter":0.1413,"clay":0.1395,"vaseline":0.1576,"flour":0.1425,"coconut":0.1499,"blocks":0.6447,"peel":0.4894,"ballVaseline":0.1669,"slush":0.1329,"slime":0.2289,"stretch":0.2954,"coreCrack":0.1296,"coreBurst":0.1785,"perlite":0.1109,"pop":0.4737,"knead":0.1237};
 
 // ---------- runtime ----------
 let ctx = null, bus = null;
-const last = {}; let voices = 0;
+const last = {}, fat = {}; let voices = 0;
 export function audio() {
   if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
     bus = ctx.createGain(); bus.gain.value = 1;
@@ -179,10 +183,14 @@ export function audio() {
 export function play(name, p = {}) {
   const r = R[name]; const c = audio(); if (!r || !c) return;
   const now = c.currentTime, gap = p.gap ?? .05;
-  if (last[name] && now - last[name] < gap) return; last[name] = now;
+  if (last[name] && now - last[name] < gap) return;
+  // fatigue: quick repeats (< 0.6 s apart) build it up, a pause lets it recover; recipes use it to soften their low base
+  const since = last[name] ? now - last[name] : 9; const f0 = Math.max(0, (fat[name] || 0) - since * 1.2);
+  fat[name] = since < .6 ? Math.min(1, f0 + .35) : f0; p = { ...p, fat: fat[name] };
+  last[name] = now;
   if (voices > 10) return; voices++; setTimeout(() => voices--, 700);
-    const strength = p.amt == null ? 0 : (p.amt - .5) * 6;      // ±3 dB with strength
-  const g = c.createGain(); g.gain.value = (CAL[name] || 1) * db((p.tier ? TIER[p.tier] - TIER[r.tier] : 0) + strength + rnd(-1.5, 1.5) + (p.short ? -2 : 0));
+  const strength = p.amt == null ? 0 : (p.amt - .5) * 6;      // ±3 dB with strength
+  const g = c.createGain(); g.gain.value = (CAL[name] || 1) * db((p.tier ? TIER[p.tier] - TIER[r.tier] : 0) + strength + (r.steady ? rnd(-.4, .4) : rnd(-1.5, 1.5)) + (p.short ? -2 : 0));
   g.connect(pan(c, bus, p.pan || 0));
   const vary = c.createGain(); vary.connect(g);
   try { r.fn(c, vary, now + .005 + (p.at || 0), p); } catch (e) { }
