@@ -133,7 +133,7 @@ const FILLS = [
   {id:'slime', name:'Slime', ico:'🫧', color:'#ff9ecb', op:.66, rough:.08, traits:['stretchy','bouncy rebound','poppy sounds'], swatches:['#ff9ecb','#b49bff','#7fd6ff','#8ff0c0','#ffd36e','#ff7a7a'], depth:.46, rise:3.2},
 ];
 const SKINS = [
-  {name:'Clear', color:'#ffffff', op:.07},
+  {name:'Clear', color:'#ffffff', op:.1},
   {name:'Blush', color:'#ffc2d6', op:.2},
   {name:'Lilac', color:'#d6c4ff', op:.2},
   {name:'Sky', color:'#bfe3ff', op:.2},
@@ -185,15 +185,24 @@ const jig=new THREE.Group(); holder.add(jig);
 /* ---------------- deformation (dents on the skin, felt inside too) ---------------- */
 const dents=[]; const SIG=.36;
 const _q=new THREE.Vector3();
+// thumbs-in-the-middle fold: centre pushed back, sides wrap forward (a soft U)
+const fold={amt:0,fwd:new THREE.Vector3(0,0,1),side:new THREE.Vector3(1,0,0),up:new THREE.Vector3(0,1,0)};
 function displaceInto(x,y,z,out,isSkin){
   const L=Math.hypot(x,y,z)||1e-6; const k=R/L; const qx=x*k,qy=y*k,qz=z*k; const depthScale=Math.pow(Math.min(1,L/R),1.3);
   let ox=0,oy=0,oz=0;
   for(const d of dents){ if(d.depth<1e-4) continue;
     const dx=qx-d.c.x,dy=qy-d.c.y,dz=qz-d.c.z, r2=dx*dx+dy*dy+dz*dz;
-    const g=Math.exp(-r2/(2*SIG*SIG)), g2=Math.exp(-r2/(2*(SIG*2.2)**2)); const ring=Math.max(0,g2-g)*.45;
+    const sg=d.sig||SIG; const g=Math.exp(-r2/(2*sg*sg)), g2=Math.exp(-r2/(2*(sg*2.2)**2)); const ring=Math.max(0,g2-g)*(d.bulge||.45);
     const nx=x/L,ny=y/L,nz=z/L;
     ox+=(d.dir.x*g*depthScale+nx*ring*depthScale)*d.depth; oy+=(d.dir.y*g*depthScale+ny*ring*depthScale)*d.depth; oz+=(d.dir.z*g*depthScale+nz*ring*depthScale)*d.depth;
   }
+  if(fold.amt>1e-3){ const u=(x*fold.side.x+y*fold.side.y+z*fold.side.z)/R, v=(x*fold.up.x+y*fold.up.y+z*fold.up.z)/R;
+    const trough=Math.exp(-u*u/(2*.38*.38))*(1-.35*v*v), wings=Math.min(1,u*u)*.75;
+    const k=fold.amt*R*(.45+.55*Math.min(1,L/R));
+    const f=(-trough*.62+wings*.42)*k;
+    ox+=fold.fwd.x*f; oy+=fold.fwd.y*f; oz+=fold.fwd.z*f;
+    // ends curl slightly inward toward the thumbs
+    const pull=-Math.sign(u)*Math.min(1,u*u)*.12*k; ox+=fold.side.x*pull; oy+=fold.side.y*pull; oz+=fold.side.z*pull; }
   out.set(x+ox,y+oy,z+oz); return out;
 }
 let dirty=true;
@@ -428,15 +437,16 @@ function buildHand(side){
   for(const f of fdefs){
     const rr=Math.sqrt(Math.max(.15,R*R-f.y*f.y*.75))+f.r*.85; const pts=[];
     for(let k=0;k<=6;k++){ const th=-.25+f.len*k/6; pts.push(new THREE.Vector3(side*Math.cos(th)*rr*(k===0?1.12:1), f.y*(1-.08*k/6), -Math.sin(th)*rr-(k===0?.25:0))); }
-    const t=tube(pts,f.r,handSkin); add(t.m);
+    const t=tube(pts,f.r,handSkin); add(t.m); (H.fingerDirs=H.fingerDirs||[]).push(pts[3].clone().normalize(), pts[5].clone().normalize());
     const tip=pts[6]; const cap=add(new THREE.Mesh(new THREE.SphereGeometry(f.r,14,10),handSkin)); cap.position.copy(tip);
     const nail=add(new THREE.Mesh(new THREE.SphereGeometry(f.r*.78,14,10),nailMat)); nail.scale.set(.5,.95,1.15);
     const out=tip.clone().setY(0).normalize(); nail.position.copy(tip).addScaledVector(out,f.r*.55); nail.lookAt(nail.position.clone().add(out));
   }
   // thumb rests on the front of the ball
   const tp=[new THREE.Vector3(side*(R+.55),-.55,-.05),new THREE.Vector3(side*(R+.38),-.35,.42),new THREE.Vector3(side*(R*.98),-.2,R*.55+.22),new THREE.Vector3(side*(R*.78),-.08,R*.72+.24)];
-  add(tube(tp,.25,handSkin).m); const tcap=add(new THREE.Mesh(new THREE.SphereGeometry(.25,14,10),handSkin)); tcap.position.copy(tp[3]);
-  const tn=add(new THREE.Mesh(new THREE.SphereGeometry(.2,14,10),nailMat)); tn.scale.set(.95,.5,1.1); tn.position.copy(tp[3]).add(new THREE.Vector3(side*-.05,.02,.16)); tn.rotation.x=-.3;
+  const tpPress=[tp[0].clone(),new THREE.Vector3(side*(R*.85),-.95,.8),new THREE.Vector3(side*.42,-.55,R+.28),new THREE.Vector3(side*.17,-.08,R+.24)];
+  H.thumb={rest:tp,press:tpPress,mesh:add(tube(tp,.25,handSkin).m),cap:add(new THREE.Mesh(new THREE.SphereGeometry(.25,14,10),handSkin)),nail:add(new THREE.Mesh(new THREE.SphereGeometry(.2,14,10),nailMat)),t:-1};
+  H.thumb.cap.position.copy(tp[3]); H.thumb.nail.scale.set(.82,1.05,.38);
   H.thumbDir=tp[3].clone().normalize();
   // wrist, forearm and a knit sleeve heading off-screen
   const arm=add(new THREE.Mesh(new THREE.CapsuleGeometry(.5,2.2,8,18),handSkin)); arm.position.set(side*(R+1.25),-1.55,-.6); arm.rotation.z=side*.62;
@@ -447,28 +457,49 @@ function buildHand(side){
 const HANDS=[buildHand(1),buildHand(-1)];
 let squeeze=0, handsIn=0;
 const angDiff=(a,b)=>{ let d=b-a; while(d>Math.PI) d-=2*Math.PI; while(d<-Math.PI) d+=2*Math.PI; return d; };
+let thumbMode=0, thumbWanted=false;
+function poseThumb(H){
+  const T=H.thumb, t=thumbMode*squeeze; const dig=t*currentFill().depth*1.7;
+  if(Math.abs(T.t-t)<.004) return; T.t=t;
+  const pts=T.rest.map((p,i)=>p.clone().lerp(T.press[i],Math.min(1,thumbMode*1.0)));
+  pts[3].z-=dig; pts[2].z-=dig*.5;
+  T.mesh.geometry.dispose(); T.mesh.geometry=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),24,.25,12,false);
+  T.cap.position.copy(pts[3]);
+  const dir=new THREE.Vector3().subVectors(pts[3],pts[2]).normalize();
+  // nail sits on the back of the thumb tip, facing the viewer
+  const zf=new THREE.Vector3(0,0,1).lerp(new THREE.Vector3(H.side,0,.4),.35*(1-thumbMode)).normalize(); const yax=dir.clone().addScaledVector(zf,-dir.dot(zf)).normalize(); const xax=new THREE.Vector3().crossVectors(yax,zf);
+  T.nail.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xax,yax,zf)); T.nail.position.copy(pts[3]).addScaledVector(zf,.17).addScaledVector(dir,-.03);
+}
 function updateHands(dt){
+  thumbMode += ((thumbWanted&&holding()?1:0)-thumbMode)*Math.min(1,dt*6);
   handsRoot.visible=handsIn>.01; if(!handsRoot.visible) return;
   for(const H of HANDS){
     H.angle+=angDiff(H.angle,H.target)*Math.min(1,dt*7);
     const rot=H.angle-(H.side>0?0:Math.PI);
     const dx=Math.cos(H.angle), dy=Math.sin(H.angle);
-    const away=(1-handsIn)*4.5, push=squeeze*.24;
+    const away=(1-handsIn)*4.5, push=squeeze*.36*(1-thumbMode*.7);
     H.g.rotation.set(0,0,rot);
     H.g.position.set(dx*(away-push), holder.position.y+dy*(away-push), 0);
+    poseThumb(H);
   }
 }
-// dents where palms and thumbs press, mapped into the spinning ball
-const handDents=[0,1,2,3].map(()=>({c:new THREE.Vector3(),dir:new THREE.Vector3(),depth:0,hand:true}));
-const _w=new THREE.Vector3(), _inv=new THREE.Matrix4();
+// dents where palm, thumb and every finger press, mapped into the spinning ball
+const handDents=[]; const _w=new THREE.Vector3(), _inv=new THREE.Matrix4(), _Z=new THREE.Vector3(0,0,1);
+for(let i=0;i<2;i++){ handDents.push({kind:'palm',sig:.42,bulge:.5,k:1.0},{kind:'thumb',sig:.24,bulge:.7,k:.95}); for(let f=0;f<8;f++) handDents.push({kind:'finger',f,sig:.2,bulge:.7,k:f%2?.55:.75}); }
+handDents.forEach(d=>{ d.c=new THREE.Vector3(); d.dir=new THREE.Vector3(); d.depth=0; d.hand=true; });
 function updateHandDents(){
   const F=currentFill(); _inv.copy(jig.matrixWorld).invert();
-  HANDS.forEach((H,i)=>{
-    const palm=handDents[i*2], th=handDents[i*2+1];
-    _w.set(Math.cos(H.angle)*R,Math.sin(H.angle)*R+holder.position.y,0); palm.c.copy(_w).applyMatrix4(_inv).setLength(R); palm.dir.copy(palm.c).normalize().negate(); palm.depth=squeeze*F.depth*.85;
-    _w.copy(H.thumbDir).applyAxisAngle(new THREE.Vector3(0,0,1),H.angle-(H.side>0?0:Math.PI)).multiplyScalar(R); _w.y+=holder.position.y;
-    th.c.copy(_w).applyMatrix4(_inv).setLength(R); th.dir.copy(th.c).normalize().negate(); th.depth=squeeze*F.depth*.55;
-  });
+  fold.amt=thumbMode*squeeze*Math.min(1,F.depth/.4); const nm=new THREE.Matrix3().getNormalMatrix(_inv);
+  fold.fwd.set(0,0,1).applyMatrix3(nm).normalize(); fold.side.set(1,0,0).applyMatrix3(nm).normalize(); fold.up.set(0,1,0).applyMatrix3(nm).normalize();
+  HANDS.forEach((H,i)=>{ const rot=H.angle-(H.side>0?0:Math.PI);
+    for(const d of handDents.slice(i*10,i*10+10)){
+      if(d.kind==='palm') _w.set(Math.cos(H.angle),Math.sin(H.angle),0);
+      else if(d.kind==='thumb') _w.copy(H.thumbDir).lerp(new THREE.Vector3(H.side*.15,-.07,1).normalize(),thumbMode).normalize().applyAxisAngle(_Z,rot);
+      else _w.copy(H.fingerDirs[d.f]).applyAxisAngle(_Z,rot);
+      _w.multiplyScalar(R); _w.y+=holder.position.y;
+      d.c.copy(_w).applyMatrix4(_inv).setLength(R); d.dir.copy(d.c).normalize().negate(); d.depth=squeeze*F.depth*(d.kind==='thumb'? lerp(d.k,2.1,thumbMode) : d.kind==='palm'? d.k*(1-thumbMode*.5) : d.k*(1-thumbMode*.6));
+      if(d.kind==='thumb'){ d.sig=lerp(.24,.34,thumbMode); d.bulge=lerp(.7,1.0,thumbMode); }
+    } });
   dirty=true;
 }
 // squash the ball along the squeeze axis (world space)
@@ -476,7 +507,7 @@ const _sq=new THREE.Matrix4(), _rz=new THREE.Matrix4(), _rzi=new THREE.Matrix4()
 squashG.matrixAutoUpdate=false;
 function updateSquash(){
   const a=HANDS[0].angle; _rz.makeRotationZ(a); _rzi.makeRotationZ(-a);
-  _sc.makeScale(1-squash*.2,1+squash*.12,1+squash*.1);
+  const sq2=squash*(1-thumbMode*.75); _sc.makeScale(1-sq2*.28,1+sq2*.16,1+sq2*.13);
   squashG.matrix.copy(_rz).multiply(_sc).multiply(_rzi); squashG.matrixWorldNeedsUpdate=true;
 }
 
@@ -484,14 +515,15 @@ function updateSquash(){
 let AC=null;
 function audio(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} } if(AC&&AC.state==='suspended') AC.resume(); return AC; }
 function noiseBuf(dur,fn){ const ac=AC,n=Math.floor(ac.sampleRate*dur),b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0); for(let i=0;i<n;i++) d[i]=fn(i/ac.sampleRate); return b; }
-function play(buf,filters,vol){ const ac=AC; const s=ac.createBufferSource(); s.buffer=buf; let node=s; for(const f of filters){ node.connect(f); node=f; } const g=ac.createGain(); g.gain.value=vol; node.connect(g).connect(ac.destination); s.start(); return s; }
+let MASTER=null; function OUT(){ if(!MASTER){ MASTER=AC.createGain(); MASTER.gain.value=.32; MASTER.connect(AC.destination); } return MASTER; }
+function play(buf,filters,vol){ const ac=AC; const s=ac.createBufferSource(); s.buffer=buf; let node=s; for(const f of filters){ node.connect(f); node=f; } const g=ac.createGain(); g.gain.value=vol; node.connect(g).connect(OUT()); s.start(); return s; }
 function biq(type,f,q=1){ const b=AC.createBiquadFilter(); b.type=type; b.frequency.value=f; b.Q.value=q; return b; }
 let lastCrack=0;
 function sfxCrack(amt=.6,hi=false){ const ac=audio(); if(!ac) return; const now=ac.currentTime; if(now-lastCrack<.05) return; lastCrack=now;
   const dur=.08+.2*amt, dens=.002+.005*amt; play(noiseBuf(dur,t=>Math.random()<dens?(Math.random()*2-1)*(1-t/dur):(Math.random()*2-1)*.04*(1-t/dur)),[biq('highpass',hi?2600:1100)],.6+.5*amt);
   if(navigator.vibrate) navigator.vibrate(10); }
 function sfxSand(){ const ac=audio(); if(!ac) return; play(noiseBuf(.35,t=>(Math.random()*2-1)*(Math.random()<.3?1:.2)*Math.sin(Math.PI*t/.35)),[biq('bandpass',3500,1.2)],.35); }
-function sfxBloop(f0=420,f1=140,vol=.25,d=.22){ const ac=audio(); if(!ac) return; const now=ac.currentTime; const o=ac.createOscillator(); o.frequency.setValueAtTime(f0,now); o.frequency.exponentialRampToValueAtTime(f1,now+d); const g=ac.createGain(); g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(vol,now+.02); g.gain.exponentialRampToValueAtTime(.001,now+d+.05); o.connect(g).connect(ac.destination); o.start(); o.stop(now+d+.1); }
+function sfxBloop(f0=420,f1=140,vol=.25,d=.22){ const ac=audio(); if(!ac) return; const now=ac.currentTime; const o=ac.createOscillator(); o.frequency.setValueAtTime(f0,now); o.frequency.exponentialRampToValueAtTime(f1,now+d); const g=ac.createGain(); g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(vol,now+.02); g.gain.exponentialRampToValueAtTime(.001,now+d+.05); o.connect(g).connect(OUT()); o.start(); o.stop(now+d+.1); }
 function sfxSticky(peel=false){ const ac=audio(); if(!ac) return; const now=ac.currentTime; const d=peel?.32:.5;
   const bp=biq('bandpass',peel?700:450,1.6); bp.frequency.linearRampToValueAtTime(peel?1400:800,now+d);
   play(noiseBuf(d,t=>{ const env=Math.sin(Math.PI*t/d); return ((Math.random()<(peel?.006:.0035)?(Math.random()*2-1):0)+(Math.random()*2-1)*.06)*env; }),[bp,biq('lowpass',1800)],.12); }
@@ -514,10 +546,13 @@ const presses=new Map(); // pointerId -> {x,y}
 const _c=new THREE.Vector3();
 function ballScreen(){ const r=canvas.getBoundingClientRect(); _c.set(0,holder.position.y,0).project(camera); const cx=r.left+(_c.x+1)/2*r.width, cy=r.top+(1-_c.y)/2*r.height;
   _w.set(R,holder.position.y,0).project(camera); const rx=r.left+(_w.x+1)/2*r.width; return {cx,cy,rad:Math.abs(rx-cx)}; }
+function nearCentre(x,y){ const b=ballScreen(); return Math.hypot(x-b.cx,y-b.cy)<b.rad*.42; }
 function angleAt(x,y){ const b=ballScreen(); const dx=x-b.cx, dy=-(y-b.cy); return Math.hypot(dx,dy)<b.rad*.15 ? null : Math.atan2(dy,dx); }
 function aimHands(){
   const list=[...presses.values()];
   if(!list.length) return;
+  thumbWanted = list.length===1 && nearCentre(list[0].x,list[0].y);
+  if(thumbWanted){ HANDS[0].target=0; HANDS[1].target=Math.PI; return; }
   if(list.length===1){ const a=angleAt(list[0].x,list[0].y); if(a===null) return;
     // right-hand takes whichever end of the axis is on the right
     const a1 = Math.cos(a)>=0 ? a : a+Math.PI; HANDS[0].target=a1; HANDS[1].target=a1+Math.PI; }
@@ -533,7 +568,7 @@ canvas.addEventListener('pointerdown',e=>{
   else drag={x:e.clientX,y:e.clientY,id:e.pointerId};
 });
 canvas.addEventListener('pointermove',e=>{
-  if(presses.has(e.pointerId)){ const p=presses.get(e.pointerId); const moved=Math.hypot(e.clientX-p.x,e.clientY-p.y); p.x=e.clientX; p.y=e.clientY; aimHands(); if(moved>6 && Math.random()<.08) sfxSqueeze(); return; }
+  if(presses.has(e.pointerId)){ const p=presses.get(e.pointerId); const moved=Math.hypot(e.clientX-p.x,e.clientY-p.y); p.x=e.clientX; p.y=e.clientY; aimHands(); return; }
   if(!drag||drag.id!==e.pointerId) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag.x=e.clientX; drag.y=e.clientY;
   vYaw=dx*.006; vPitch=dy*.004; yaw+=vYaw; pitch=clamp(pitch+vPitch,-.9,.9);
 });
@@ -566,7 +601,7 @@ function updateDents(dt){
   coreCool-=dt;
   if(S.core && deepest>.75 && coreCool<=0){
     coreCool=.45; sfxCrack(.8); if(S.mixin==='perlite') sfxSand();
-    for(let f=0;f<coreCrack.length;f++) if(Math.random()<.18) coreCrack[f]=Math.min(1,coreCrack[f]+rnd(.3,.8));
+    const pr=thumbMode>.5?.55:.18; for(let f=0;f<coreCrack.length;f++) if(Math.random()<pr) coreCrack[f]=Math.min(1,coreCrack[f]+rnd(.3,.8)); if(thumbMode>.5){ sfxCrack(1); popText('crushed!'); }
     paintCore(); dirty=true; updateBlendUI();
     if(S.mixin==='pop' && !S.popped) burst();
   }
@@ -593,7 +628,7 @@ function goStep(n){
   if(n>S.maxStep) return; const sealing = n===3 && S.step!==3; S.step=n;
   $$('.step').forEach(s=>s.classList.toggle('on',+s.dataset.step===n));
   $$('#steps button').forEach((b,i)=>{ b.classList.toggle('on',i===n); b.classList.toggle('done',i<S.maxStep&&i!==n); b.disabled=i>S.maxStep; });
-  showHint(['Drag to spin','Your filling goes around the core','Tap an add-in to drop in a spoonful','Hold near the ball to squeeze · drag around it to knead'][n]);
+  showHint(['Drag to spin','Your filling goes around the core','Tap an add-in to drop in a spoonful','Hold the centre: thumbs crush · hold the edge: squeeze & knead'][n]);
   if(n===3){ renderRecipe(); if(sealing){ sfxBloop(300,900,.2,.25); popText('sealed!'); jv+=1.2; } }
   if(n!==3){ dents.length=0; }
   applyState(); updateBlendUI(); requestAnimationFrame(layout);
@@ -680,7 +715,7 @@ function layout(){
   const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); camera.aspect=w/h;
   const introOn=document.body.classList.contains('introOn'); const ph=introOn?h*.42:panelH(); const visH=h-ph-60;
   const vfov=THREE.MathUtils.degToRad(camera.fov);
-  const wide=S.step===3&&!introOn; camDist=Math.max(((wide?6.4:3.3)/2)/Math.tan(vfov/2)*(h/visH),((wide?8.2:3.0)/2)/Math.tan(vfov/2)/camera.aspect,6);
+  const wide=S.step===3&&!introOn; camDist=Math.max(((wide?3.6:3.3)/2)/Math.tan(vfov/2)*(h/visH),((wide?4.4:3.0)/2)/Math.tan(vfov/2)/camera.aspect,wide?4.5:6);
   camera.setViewOffset(w,h,0,(ph-60)/2,w,h); camera.updateProjectionMatrix();
 }
 addEventListener('resize',layout); new ResizeObserver(layout).observe($('#panel'));
