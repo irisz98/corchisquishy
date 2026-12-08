@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#fbe7ef">
+<title>Crispy Squish Lab · corchi squishy</title>
+<link rel="icon" type="image/png" href="brand/favicon-96.png">
+<link rel="apple-touch-icon" href="brand/corchi-logo-256.png">
+<link rel="stylesheet" href="style.css">
+<script src="lib/qrcode.js"></script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body class="introOn">
+<canvas id="c"></canvas>
+
+<div class="top">
+  <a class="brand" href="./" title="Back to Squishy Lab" style="text-decoration:none;color:inherit"><img class="logo" src="brand/corchi-logo-256.png" alt="corchi squishy"><span class="bt"><b>corchi squishy</b><small>Crispy Squishy</small></span></a>
+  <div class="steps" id="steps">
+    <button data-go="0">1</button><button data-go="1">2</button><button data-go="2">3</button><button data-go="3">4</button>
+  </div>
+</div>
+<div class="hint" id="hint">Drag to spin · press to squish</div>
+<div class="meter" id="meter" style="opacity:0"><b id="waxPct">100%</b><span>wax left</span><small id="crunchPct" style="font-size:11px;font-weight:800;color:var(--ink2)">0% crunched</small></div>
+
+<div class="panel" id="panel"><div class="card">
+  <!-- 1 base -->
+  <section class="step" data-step="0">
+    <div class="eyebrow">Step 1 · Base</div>
+    <h2>Pick something to squish</h2>
+    <div class="scroller" id="bases"></div>
+    <button class="next" data-next>Mix my clay →</button>
+  </section>
+
+  <!-- 2 clay -->
+  <section class="step" data-step="1">
+    <div class="eyebrow">Step 2 · Filling</div>
+    <h2>Choose your filling</h2>
+    <div class="scroller" id="fills"></div>
+    <div class="mix" id="mixRow">
+      <div class="blob ul" id="blobUL">LIGHT</div>
+      <div class="mixcol">
+        <div class="mixnames"><span>Ultra-light <b id="pctUL">70%</b></span><span>Paper <b id="pctPC">30%</b></span></div>
+        <input type="range" id="ratio" min="0" max="100" value="30">
+      </div>
+      <div class="blob pc" id="blobPC">PAPER</div>
+    </div>
+    <div class="chips" id="traits"></div>
+    <div class="swrow" id="swatches"></div>
+    <div class="row" style="margin-top:2px"><span class="lbl">Face</span>
+      <div class="seg" id="face"><button data-v="none">None</button><button data-v="cute">Cute</button><button data-v="sleepy">Sleepy</button><button data-v="wink">Wink</button></div>
+    </div>
+    <button class="next" data-next>Time for wax →</button>
+  </section>
+
+  <!-- 3 wax -->
+  <section class="step" data-step="2">
+    <div class="eyebrow">Step 3 · Wax</div>
+    <h2>Dip it in warm wax</h2>
+    <div class="scroller" id="waxes"></div>
+    <div class="row" style="justify-content:space-between;margin:2px 0 4px">
+      <span class="lbl">Layers</span><div class="layers" id="layers"><span></span><span></span><span></span><span></span></div>
+      <span class="lbl" id="crispLbl" style="text-align:right">no shell yet</span>
+    </div>
+    <div class="two">
+      <button class="next alt" id="dipBtn">Dip 🫕</button>
+      <button class="next" data-next id="toPlay" disabled>Let it set →</button>
+    </div>
+  </section>
+
+  <!-- 4 play -->
+  <section class="step" data-step="3">
+    <div class="eyebrow">Step 4 · Squish</div>
+    <h2 id="playTitle">Crunch it!</h2>
+    <div class="chips" id="recipe"></div>
+    <div class="two">
+      <button class="next alt" id="redip" disabled>Re-dip ✨</button>
+      <button class="next" id="save">Save photo</button>
+    </div>
+    <button class="next alt" id="again" style="margin-top:8px;padding:11px;font-size:14px">Make another</button>
+  </section>
+</div></div>
+
+<div class="intro" id="intro">
+  <img class="introLogo" src="brand/corchi-logo-256.png" alt="corchi squishy">
+  <div class="crunch-word">crunch!</div>
+  <div class="tag">DIY · crispy squishy</div>
+  <h1>Make it<br><em>crunchy.</em></h1>
+  <p>Pick a shape, knead your clay, dip it in wax, then press until the shell goes <b>crrrack</b>.</p>
+  <button class="next" id="start">Make a crispy squishy</button>
+  <a class="next alt" href="./" style="display:block;text-decoration:none;margin-top:10px;max-width:340px;width:100%">← Back to Squishy Lab</a>
+  <div class="poweredby">by corchi squishy</div>
+</div>
+
+<div class="modal" id="modal"><div class="box">
+  <img id="shot" alt="Your crispy squishy">
+  <small>Long-press the photo to save, or:</small>
+  <div class="two"><button class="next alt" id="closeShot">Close</button><button class="next" id="shareShot">Share</button></div>
+</div></div>
+
+<script type="module">
+import * as SND from './asmr.js';
+import { drawQR } from './share.js';
+import { makeZoom } from './mobile.js';
+import * as THREE from 'three';
+import { RoomEnvironment } from './lib/RoomEnvironment.js';
+
+/* ---------------- helpers ---------------- */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp = (a,b,t)=>a+(b-a)*t;
+const smin = (a,b,k)=>{const h=clamp(.5+.5*(b-a)/k,0,1);return lerp(b,a,h)-k*h*(1-h);};
+const len3=(x,y,z)=>Math.sqrt(x*x+y*y+z*z);
+const sphere=(x,y,z,cx,cy,cz,r)=>len3(x-cx,y-cy,z-cz)-r;
+const ellip=(x,y,z,cx,cy,cz,rx,ry,rz)=>{const k0=len3((x-cx)/rx,(y-cy)/ry,(z-cz)/rz),k1=len3((x-cx)/(rx*rx),(y-cy)/(ry*ry),(z-cz)/(rz*rz));return k1<1e-6?-Math.min(rx,ry,rz):k0*(k0-1)/k1;};
+const capsule=(x,y,z,ax,ay,az,bx,by,bz,r)=>{const px=x-ax,py=y-ay,pz=z-az,bax=bx-ax,bay=by-ay,baz=bz-az;const h=clamp((px*bax+py*bay+pz*baz)/(bax*bax+bay*bay+baz*baz),0,1);return len3(px-bax*h,py-bay*h,pz-baz*h)-r;};
+const roundCone=(x,y,z,ax,ay,az,r1,bx,by,bz,r2)=>{ // tapered capsule (approx)
+  const px=x-ax,py=y-ay,pz=z-az,bax=bx-ax,bay=by-ay,baz=bz-az;const h=clamp((px*bax+py*bay+pz*baz)/(bax*bax+bay*bay+baz*baz),0,1);
+  return len3(px-bax*h,py-bay*h,pz-baz*h)-lerp(r1,r2,h);};
+const hash=(x,y,z)=>{const s=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return s-Math.floor(s);};
+
+/* ---------------- base models (implicit shapes) ----------------
+   Each returns signed value (<0 inside). Accent(p,n) returns a hex color or null. */
+const LIGHT = (amt,col='#ffffff')=>({mix:col,amt});
+const BASES = [
+  { id:'soap', name:'Soap', ico:'🧼', color:'#bfe9e0',
+    sdf:(x,y,z)=>{ const qx=Math.abs(x)-.62,qy=Math.abs(y)-.12,qz=Math.abs(z)-.3; let d=len3(Math.max(qx,0),Math.max(qy,0),Math.max(qz,0))+Math.min(Math.max(qx,qy,qz),0)-.26;
+      // engraved oval on top
+      const e=Math.hypot(x/.5,z/.3); if(y>.2 && e<1 && e>.82) d+= .03; return d; },
+    accent:(x,y,z)=>{ const e=Math.hypot(x/.5,z/.3); return (y>.3 && e<.82) ? LIGHT(.28) : null; },
+    face:{eye:[.3,.02],mouth:-.12,blush:[.5,-.08]} },
+  { id:'butter', name:'Butter', ico:'🧈', color:'#ffe58a',
+    sdf:(x,y,z)=>{ const qx=Math.abs(x)-.98,qy=Math.abs(y)-.22,qz=Math.abs(z)-.22; return len3(Math.max(qx,0),Math.max(qy,0),Math.max(qz,0))+Math.min(Math.max(qx,qy,qz),0)-.1; },
+    accent:(x)=> x>.42 ? '#f4f1ea' : (x>.36 ? '#d9c9a3' : null), // paper wrapper on one end
+    face:{eye:[.22,.05],mouth:-.07,blush:[.38,-.03]} },
+  { id:'paste', name:'Toothpaste', ico:'🪥', color:'#8fdcff', translucent:true,
+    sdf:(x,y,z)=>{ let d=9;
+      if(x>-.78 && x<.95){ const t=(x+.78)/1.73; const ry=lerp(.42,.05,Math.pow(t,1.8)), rz=lerp(.42,.5,t); d=Math.hypot(y/ry,z/rz)-1; d*=Math.min(ry,rz); }
+      else d=Math.max(x-.95,-.78-x);
+      d=Math.min(d, capsule(x,y,z,-1.05,0,0,-.8,0,0,.22));
+      d=Math.min(d, Math.max(Math.abs(x-.98)-.04, Math.abs(y)-.06, Math.abs(z)-.52)); // crimped end
+      return d; },
+    accent:(x,y,z)=> x<-.78 ? '#ffffff' : (x>.88 ? '#e9f7ff' : (Math.abs(y)<.07 && x>-.6 && x<.6 ? LIGHT(.45) : null)),
+    face:{eye:[.2,.12],mouth:-.08,blush:[.34,0]} },
+  { id:'tea', name:'Milk tea', ico:'🧋', color:'#e6c5a0', translucent:true,
+    sdf:(x,y,z)=>{ const t=clamp((y+.8)/1.35,0,1); const rad=lerp(.5,.66,t);
+      let d=Math.max(Math.hypot(x,z)-rad, Math.abs(y+.12)-.68);
+      d=Math.min(d, Math.max(sphere(x,y,z,0,.42,0,.7), .5-y));
+      d=Math.min(d, capsule(x,y,z,.12,.6,.05,.34,1.45,.12,.07)); return d; },
+    accent:(x,y,z)=> (y>1.0 || (y>.6 && Math.hypot(x-.2,z-.08)<.11)) ? '#ff8fb1' : (y>.53 ? '#fbf7f2' : ((y<-.3 && hash(Math.round(x*6),Math.round(y*6),Math.round(z*6))>.55) ? '#4a2c1c' : null)),
+    face:{eye:[.22,.05],mouth:-.12,blush:[.38,-.06]} },
+  { id:'kitty', name:'Kitty', ico:'🐱', color:'#ffd9a8',
+    sdf:(x,y,z)=>{ let d=ellip(x,y,z,0,-.08,0,1,.8,.8);
+      d=smin(d,roundCone(Math.abs(x),y,z,.5,.45,0,.3,.78,1.02,0,.06),.1); return d;},
+    accent:(x,y,z)=> (y>.62 && z>.04 && Math.abs(Math.abs(x)-.66)<.12)?'#ffb7c8':null,
+    face:{eye:[.34,.02],mouth:-.2,blush:[.58,-.14]} },
+  { id:'cheese', name:'Cheese', ico:'🧀', color:'#ffd45c',
+    sdf:(x,y,z)=>{ // wedge: right triangle side profile extruded
+      const nx=.6,ny=.8; let d=Math.max(-x-.85, -y-.5, (x*nx+y*ny)-.42, Math.abs(z)-.55) - .08;
+      for(const h of [[-.55,.25,.62,.16],[.3,-.25,.62,.13],[-.2,-.3,-.62,.15],[-.55,-.1,-.62,.12],[.55,-.62,.15,.14]])
+        d=Math.max(d,-sphere(x,y,z,h[0],h[1],h[2],h[3]));
+      return d; },
+    accent:()=>null, face:{eye:[.2,-.12],mouth:-.3,blush:[.36,-.24]} },
+];
+
+const POLY = [4, 7, 11];
+
+/* ---------------- renderer / scene ---------------- */
+const canvas = $('#c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = false;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
+scene.environmentIntensity = .75;
+
+const camera = new THREE.PerspectiveCamera(32, 1, .1, 100);
+const camTarget = new THREE.Vector3(0,0,0), camTargetGoal = new THREE.Vector3(0,0,0);
+let camDist = 8;
+
+const hemi = new THREE.HemisphereLight(0xfff2f6, 0xe9d6ff, .9); scene.add(hemi);
+const key = new THREE.DirectionalLight(0xffffff, 2.0); key.position.set(3,6,4); key.castShadow=true;
+key.shadow.mapSize.set(1024,1024); key.shadow.camera.left=-3;key.shadow.camera.right=3;key.shadow.camera.top=3;key.shadow.camera.bottom=-3; key.shadow.radius=6; key.shadow.bias=-.002;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xffd6ea, 1.1); rim.position.set(-4,2,-3); scene.add(rim);
+
+function blobTex(){ const c=document.createElement('canvas'); c.width=c.height=128; const g=c.getContext('2d'); const gr=g.createRadialGradient(64,64,0,64,64,64); gr.addColorStop(0,'rgba(90,40,70,.32)'); gr.addColorStop(.55,'rgba(90,40,70,.12)'); gr.addColorStop(1,'rgba(90,40,70,0)'); g.fillStyle=gr; g.fillRect(0,0,128,128); return new THREE.CanvasTexture(c); }
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(3.4,3.4), new THREE.MeshBasicMaterial({map:blobTex(), transparent:true, depthWrite:false}));
+ground.rotation.x=-Math.PI/2; ground.position.y=-1.6; scene.add(ground);
+
+/* model holder: spin (yaw/pitch) > bob/dip > jiggle */
+const spin = new THREE.Group(); scene.add(spin);
+const holder = new THREE.Group(); spin.add(holder);
+const jig = new THREE.Group(); holder.add(jig);
+
+/* ---------------- textures ---------------- */
+function grainTexture(){
+  const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d');
+  const im=g.createImageData(256,256);
+  for(let i=0;i<im.data.length;i+=4){ const v=128+ (Math.random()-.5)*255*.9; im.data[i]=im.data[i+1]=im.data[i+2]=v; im.data[i+3]=255; }
+  g.putImageData(im,0,0);
+  // fibres for paper clay
+  g.globalAlpha=.25; g.strokeStyle='#fff';
+  for(let i=0;i<220;i++){ g.lineWidth=Math.random()*1.4; g.beginPath(); const x=Math.random()*256,y=Math.random()*256,a=Math.random()*6.28,l=4+Math.random()*14; g.moveTo(x,y); g.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l); g.stroke(); }
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(4,4); return t;
+}
+function sparkleTexture(){
+  const c=document.createElement('canvas'); c.width=c.height=64; const g=c.getContext('2d');
+  const gr=g.createRadialGradient(32,32,0,32,32,32); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.2,'rgba(255,255,255,.8)'); gr.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=gr; g.fillRect(0,0,64,64); g.fillStyle='#fff'; g.fillRect(30,4,4,56); g.fillRect(4,30,56,4);
+  return new THREE.CanvasTexture(c);
+}
+const grain = grainTexture();
+
+/* ---------------- state ---------------- */
+const S = {
+  step:0, maxStep:0, base:0, poly:2, ratio:30, fill:0, color:null, face:'cute',
+  wax:0, layers:0, dipping:false, crunchTotal:0,
+};
+
+/* ---------------- materials ---------------- */
+const clayMat = new THREE.MeshPhysicalMaterial({ vertexColors:true, flatShading:true, roughness:.6, sheen:.5, sheenRoughness:.6, sheenColor:new THREE.Color(0xffffff), bumpMap:grain, bumpScale:.4 });
+const waxUniforms = { uCover:{value:99} };
+const waxMat = new THREE.MeshPhysicalMaterial({ vertexColors:true, flatShading:true, transparent:true, opacity:.94, roughness:.14, metalness:0, clearcoat:1, clearcoatRoughness:.04, sheen:.6, sheenRoughness:.4, sheenColor:new THREE.Color(0xffffff), ior:1.45, specularIntensity:1, envMapIntensity:2.2, depthWrite:false, side:THREE.DoubleSide });
+waxMat.onBeforeCompile = sh => {
+  sh.uniforms.uCover = waxUniforms.uCover;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>','#include <common>\nvarying float vLY;').replace('#include <begin_vertex>','#include <begin_vertex>\nvLY = position.y;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vLY;\nuniform float uCover;').replace('void main() {','void main() {\n if (vLY > uCover) discard;');
+};
+const faceMat = new THREE.MeshStandardMaterial({color:0x3a2630, roughness:.4});
+const blushMat = new THREE.MeshStandardMaterial({color:0xff7f9f, roughness:.8, transparent:true, opacity:.55});
+
+// Real crispy-squishy wax: a milky, satin-glossy shell you can't see through; the clay shows once it cracks off
+const WAXES = [
+  {name:'Milky', color:'#fff8ec', op:.94, css:'radial-gradient(circle at 35% 30%,#fff,#fff8ef 60%,#efe3d4)'},
+  {name:'Honey', color:'#ffbf4d', op:.94, css:'radial-gradient(circle at 35% 30%,#fff3c9,#ffcf6e 60%,#e9a83a)'},
+  {name:'Rosé',  color:'#ff8fb4', op:.94, css:'radial-gradient(circle at 35% 30%,#ffe7ef,#ffb3c9 60%,#f68aac)'},
+  {name:'Lilac', color:'#b89cff', op:.94, css:'radial-gradient(circle at 35% 30%,#f2ecff,#d2c0ff 60%,#ad92f2)'},
+  {name:'Mint',  color:'#7fe0b8', op:.94, css:'radial-gradient(circle at 35% 30%,#eafff5,#a8f0d0 60%,#6fd3a8)'},
+  {name:'Sky',   color:'#8cc8ff', op:.94, css:'radial-gradient(circle at 35% 30%,#eef7ff,#b8dcff 60%,#7cb6f0)'},
+];
+const SWATCHES = ['#ffb3c6','#ff4f6d','#ffbe98','#ffe8a3','#bfe0a8','#a8f0d8','#b8dcff','#cdb8ff','#fff4e6','#9c6b53','#3b3b48'];
+
+/* ---------------- mesh building ---------------- */
+let M = null; // current model data
+const raycaster = new THREE.Raycaster();
+
+function buildModel(){
+  if(M){ jig.remove(M.clay, M.shell, M.features, M.glitter); M.clay.geometry.dispose(); M.shell.geometry.dispose(); }
+  const base = BASES[S.base];
+  const g = new THREE.IcosahedronGeometry(1, POLY[S.poly]); // non-indexed
+  const P = g.attributes.position.array, nV = P.length/3;
+  // unique vertices
+  const keyMap = new Map(), uid = new Int32Array(nV), uDir=[];
+  for(let i=0;i<nV;i++){
+    const k = (Math.round(P[i*3]*1e4))+','+(Math.round(P[i*3+1]*1e4))+','+(Math.round(P[i*3+2]*1e4));
+    let id = keyMap.get(k); if(id===undefined){ id=uDir.length/3; keyMap.set(k,id); uDir.push(P[i*3],P[i*3+1],P[i*3+2]); }
+    uid[i]=id;
+  }
+  const nU = uDir.length/3;
+  const u0 = new Float32Array(nU*3);
+  let maxR = 0;
+  for(let j=0;j<nU;j++){
+    const dx=uDir[j*3],dy=uDir[j*3+1],dz=uDir[j*3+2];
+    const r = rayMarch(base.sdf, dx,dy,dz);
+    u0[j*3]=dx*r; u0[j*3+1]=dy*r; u0[j*3+2]=dz*r; maxR=Math.max(maxR,r);
+  }
+  const s = 1.2/maxR; for(let j=0;j<u0.length;j++) u0[j]*=s;
+  // smooth normals per unique vertex
+  const un = new Float32Array(nU*3);
+  const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),ab=new THREE.Vector3(),ac=new THREE.Vector3();
+  for(let f=0;f<nV/3;f++){
+    const i0=uid[f*3],i1=uid[f*3+1],i2=uid[f*3+2];
+    a.fromArray(u0,i0*3);b.fromArray(u0,i1*3);c.fromArray(u0,i2*3);
+    ab.subVectors(b,a);ac.subVectors(c,a);ab.cross(ac);
+    for(const i of [i0,i1,i2]){ un[i*3]+=ab.x;un[i*3+1]+=ab.y;un[i*3+2]+=ab.z; }
+  }
+  for(let j=0;j<nU;j++){ const l=Math.hypot(un[j*3],un[j*3+1],un[j*3+2])||1; un[j*3]/=l;un[j*3+1]/=l;un[j*3+2]/=l; }
+  // face colors (accent regions)
+  const nF = nV/3;
+  const faceAccent = new Array(nF);
+  const cen0 = new Float32Array(nF*3);
+  for(let f=0;f<nF;f++){
+    let cx=0,cy=0,cz=0,nx=0,ny=0,nz=0;
+    for(let k=0;k<3;k++){ const i=uid[f*3+k]; cx+=u0[i*3];cy+=u0[i*3+1];cz+=u0[i*3+2]; nx+=un[i*3];ny+=un[i*3+1];nz+=un[i*3+2]; }
+    cx/=3;cy/=3;cz/=3; const nl=Math.hypot(nx,ny,nz)||1;
+    cen0[f*3]=cx;cen0[f*3+1]=cy;cen0[f*3+2]=cz;
+    faceAccent[f] = base.accent(cx/s,cy/s,cz/s,nx/nl,ny/nl,nz/nl);
+  }
+  const clayGeo = new THREE.BufferGeometry();
+  clayGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nV*3),3));
+  clayGeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nV*3),3));
+  clayGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(nV*3),3));
+  clayGeo.setAttribute('uv', g.attributes.uv.clone());
+  const clay = new THREE.Mesh(clayGeo, clayMat); clay.castShadow=true; clay.receiveShadow=true;
+
+  const shellGeo = new THREE.BufferGeometry();
+  shellGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nV*3),3));
+  shellGeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nV*3),3));
+  shellGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(nV*3),3));
+  const shell = new THREE.Mesh(shellGeo, waxMat); shell.renderOrder=2; shell.visible=false; shell.castShadow=false;
+
+  const features = new THREE.Group();
+  const glitterGeo = new THREE.BufferGeometry();
+  const GN = 150, gFace = new Int32Array(GN), gBary = new Float32Array(GN*3);
+  for(let i=0;i<GN;i++){ gFace[i]=Math.floor(Math.random()*nF); let r1=Math.random(),r2=Math.random(); if(r1+r2>1){r1=1-r1;r2=1-r2;} gBary[i*3]=r1;gBary[i*3+1]=r2;gBary[i*3+2]=1-r1-r2; }
+  glitterGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(GN*3),3));
+  const gcols=new Float32Array(GN*3); const gpal=[[1,.85,.93],[.86,.82,1],[.8,.95,1],[1,.97,.8],[1,1,1]];
+  for(let i=0;i<GN;i++){ const p=gpal[i%5]; gcols.set(p,i*3); }
+  glitterGeo.setAttribute('color', new THREE.BufferAttribute(gcols,3));
+  const glitter = new THREE.Points(glitterGeo, new THREE.PointsMaterial({size:.06, map:sparkleTexture(), vertexColors:true, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending}));
+  glitter.visible=false; glitter.renderOrder=3;
+
+  jig.add(clay, shell, features, glitter);
+  M = { clay, shell, features, glitter, uid, u0, un, nU, nV, nF, cen0, faceAccent,
+        ud:new Float32Array(nU*3), lump:new Float32Array(nU).map(()=>Math.random()), crack:new Float32Array(nF), gone:new Uint8Array(nF), jit:new Float32Array(nF).map(()=>Math.random()),
+        thick:0, thickGoal:0, goneCount:0, dents:[], dirty:true, gFace, gBary, featureList:[], scaleFix:s };
+  S.layers=0; S.crunchTotal=0; waxUniforms.uCover.value=99;
+  applyClay(); buildFace(); updateGeometry(true); updateWaxUI();
+}
+
+function rayMarch(sdf,dx,dy,dz){
+  let last=0; const R=2.6, N=170;
+  for(let i=1;i<=N;i++){ const r=R*i/N; if(sdf(dx*r,dy*r,dz*r)<0) last=r; }
+  if(last===0) return .05;
+  let lo=last, hi=Math.min(R,last+R/N);
+  for(let k=0;k<14;k++){ const m=(lo+hi)/2; if(sdf(dx*m,dy*m,dz*m)<0) lo=m; else hi=m; }
+  return lo;
+}
+
+/* surface point of the original shape in a direction from centre (for face features) */
+function surfaceAnchor(dx,dy,dz){
+  const v=new THREE.Vector3(dx,dy,dz).normalize();
+  const r = rayMarch(BASES[S.base].sdf, v.x,v.y,v.z) * M.scaleFix;
+  const p = v.clone().multiplyScalar(r);
+  // estimate normal from nearby unique vertex normals
+  let best=-1, bd=1e9; for(let j=0;j<M.nU;j++){ const d=(M.u0[j*3]-p.x)**2+(M.u0[j*3+1]-p.y)**2+(M.u0[j*3+2]-p.z)**2; if(d<bd){bd=d;best=j;} }
+  const n = new THREE.Vector3(M.un[best*3],M.un[best*3+1],M.un[best*3+2]);
+  // project normal toward front-ish for nicer decals
+  n.lerp(v,.5).normalize();
+  return {p,n};
+}
+
+function buildFace(){
+  const F = M.features; while(F.children.length){ const c=F.children.pop(); c.geometry.dispose(); }
+  M.featureList = [];
+  if(S.face==='none') return;
+  const fd = BASES[S.base].face, sc = M.scaleFix;
+  const add = (mesh, dx, dy, lift=.012) => { const a=surfaceAnchor(dx/sc*1.2/1.2, dy, 1); F.add(mesh); M.featureList.push({mesh, p:a.p, n:a.n, lift}); };
+  const eyeX=fd.eye[0], eyeY=fd.eye[1];
+  const dot = ()=>{ const m=new THREE.Mesh(new THREE.SphereGeometry(.075,10,8),faceMat); m.scale.set(1,1.15,.45); return m; };
+  const arc = (r,flip)=>{ const m=new THREE.Mesh(new THREE.TorusGeometry(r,.022,6,14,Math.PI),faceMat); if(flip) m.userData.flip=true; return m; };
+  if(S.face==='cute'){ add(dot(),-eyeX,eyeY); add(dot(),eyeX,eyeY); }
+  if(S.face==='sleepy'){ add(arc(.07,true),-eyeX,eyeY); add(arc(.07,true),eyeX,eyeY); }
+  if(S.face==='wink'){ add(dot(),-eyeX,eyeY); const w=arc(.07,false); add(w,eyeX,eyeY); }
+  add(arc(.06,true),0,fd.mouth);
+  const bl=()=>{ const m=new THREE.Mesh(new THREE.CircleGeometry(.1,14),blushMat); m.scale.set(1.3,.75,1); return m; };
+  add(bl(),-fd.blush[0],fd.blush[1],.008); add(bl(),fd.blush[0],fd.blush[1],.008);
+}
+
+/* ---------------- clay mix ---------------- */
+const tmpC = new THREE.Color(), tmpC2=new THREE.Color();
+const FILLS = [
+  { id:'clay', name:'Clay', ico:'🎨', sound:'clay' },
+  { id:'vaseline', name:'Vaseline', ico:'🫙', sound:'sticky', maxDepth:.42, rise:.9, roughness:.12, sheen:0, bump:.02, clearcoat:.9, tint:'#fffdf6', tintAmt:.12, softness:1, finish:'glossy goo', weight:'gooey', crackMul:.8 },
+  { id:'flour', name:'Liquid flour', ico:'🌾', sound:'puff', maxDepth:.38, rise:.42, roughness:.95, sheen:.35, bump:.28, clearcoat:0, tint:'#f8efe1', tintAmt:.22, softness:.95, finish:'powdery dough', weight:'doughy', crackMul:1 },
+  { id:'coconut', name:'Slow-rise coconut oil', ico:'🥥', sound:'sticky', maxDepth:.32, rise:.24, roughness:.32, sheen:.2, bump:.04, clearcoat:.35, tint:'#fffaf0', tintAmt:.16, softness:.85, finish:'buttery smooth', weight:'creamy', crackMul:1 },
+  { id:'blocks', name:'Blocks', ico:'🧱', sound:'clack', maxDepth:.07, rise:7, roughness:.5, sheen:.1, bump:.7, clearcoat:.2, tint:'#ffffff', tintAmt:0, softness:.1, finish:'lumpy & bumpy', weight:'chunky', crackMul:1.8 },
+];
+function clayParams(){
+  const F = FILLS[S.fill];
+  if(F.id!=='clay') return { paper:0, softness:F.softness, maxDepth:F.maxDepth, rise:F.rise, roughness:F.roughness, sheen:F.sheen, bump:F.bump, clearcoat:F.clearcoat, tint:F.tint, tintAmt:F.tintAmt, crackMul:F.crackMul, fill:F };
+  const p = S.ratio/100; // 0 = ultra-light, 1 = paper
+  return {
+    fill:F, clearcoat:0, tint:'#efe7da', crackMul:1,
+    paper:p,
+    softness: 1-p*.75,
+    maxDepth: .11 + .26*(1-p),
+    rise: .55 + 3.2*p,      // rebound speed (lower = slower slow-rise)
+    roughness: .5 + .45*p,
+    sheen: .75*(1-p),
+    bump: .05 + 1.1*p,
+  };
+}
+function applyClay(){
+  const cp = clayParams(); const base = BASES[S.base];
+  clayMat.transparent = !!base.translucent; clayMat.opacity = base.translucent?.62:1; clayMat.depthWrite = true; clayMat.roughness = base.translucent?Math.min(cp.roughness,.3):cp.roughness; clayMat.sheen = cp.sheen; clayMat.bumpScale = cp.bump; clayMat.clearcoat = cp.clearcoat; clayMat.clearcoatRoughness=.15;
+  const main = new THREE.Color(S.color || base.color);
+  const paperTint = new THREE.Color(cp.tint); const tintAmt = cp.tintAmt ?? cp.paper*.32;
+  const col = M.clay.geometry.attributes.color.array;
+  for(let f=0;f<M.nF;f++){
+    const ac=M.faceAccent[f]; if(ac && typeof ac==='object'){ tmpC.copy(main).lerp(tmpC2.set(ac.mix),ac.amt); } else tmpC.set(ac || main);
+    tmpC.lerp(paperTint, tintAmt);
+    // subtle per-face tone variation (stronger for grainy paper clay)
+    const v = 1 + (M.jit[f]-.5)*(.03+.07*cp.paper);
+    for(let k=0;k<3;k++){ col[(f*3+k)*3]=tmpC.r*v; col[(f*3+k)*3+1]=tmpC.g*v; col[(f*3+k)*3+2]=tmpC.b*v; }
+  }
+  M.clay.geometry.attributes.color.needsUpdate=true;
+  updateTraits();
+}
+function updateTraits(){
+  const cp = clayParams(), p=cp.paper;
+  $('#mixRow').style.display = cp.fill.id==='clay' ? '' : 'none';
+  $$('#fills .fill').forEach((el,i)=>el.classList.toggle('on',i===S.fill));
+  if(cp.fill.id!=='clay'){ const F=cp.fill; const lv=(v)=>'●'.repeat(Math.round(v*4)+1).padEnd(5,'○');
+    const rise = F.rise<.5?'super slow':F.rise<1.3?'slow & oozy':F.rise<3?'bouncy':'instant';
+    $('#traits').innerHTML = `<span class="chip">Softness <b>${lv(F.softness)}</b></span><span class="chip">Rise <b>${rise}</b></span><span class="chip">Feel <b>${F.finish}</b></span><span class="chip">Sound <b>${{sticky:'sticky & tacky',puff:'soft puff',clack:'clacky'}[F.sound]}</b></span>`; return; }
+  $('#pctUL').textContent = (100-S.ratio)+'%'; $('#pctPC').textContent = S.ratio+'%';
+  $('#blobUL').style.transform=`scale(${.8+.4*(1-p)})`; $('#blobPC').style.transform=`scale(${.8+.4*p})`;
+  const lvl = (v)=>'●'.repeat(Math.round(v*4)+1).padEnd(5,'○');
+  const finish = p<.25?'velvety matte':p<.5?'soft satin':p<.75?'chalky':'grainy & fibrous';
+  const rise = cp.rise<1.3?'super slow':cp.rise<2.3?'slow':cp.rise<3?'bouncy':'snappy';
+  $('#traits').innerHTML = `<span class="chip">Softness <b>${lvl(cp.softness)}</b></span><span class="chip">Rise <b>${rise}</b></span><span class="chip">Finish <b>${finish}</b></span><span class="chip">Weight <b>${p<.3?'feather-light':p<.65?'light':'dense'}</b></span>`;
+}
+
+/* ---------------- deformation ---------------- */
+const SIG = .3;
+function displace(x,y,z,nx,ny,nz,out){
+  let ox=0,oy=0,oz=0;
+  for(const d of M.dents){
+    if(d.depth<1e-4) continue;
+    const dx=x-d.c.x,dy=y-d.c.y,dz=z-d.c.z, r2=dx*dx+dy*dy+dz*dz;
+    const g = Math.exp(-r2/(2*SIG*SIG)); const g2=Math.exp(-r2/(2*(SIG*2.1)**2));
+    const ring = Math.max(0,g2-g)*.42;
+    ox += d.dir.x*d.depth*g + nx*d.depth*ring;
+    oy += d.dir.y*d.depth*g + ny*d.depth*ring;
+    oz += d.dir.z*d.depth*g + nz*d.depth*ring;
+  }
+  out[0]=x+ox; out[1]=y+oy; out[2]=z+oz;
+}
+const o3=[0,0,0];
+function updateGeometry(force){
+  if(!M) return;
+  if(!force && !M.dirty) return;
+  M.dirty=false;
+  const {u0,un,ud,nU,uid,nV} = M; const lumpy = FILLS[S.fill].id==='blocks';
+  for(let j=0;j<nU;j++){
+    displace(u0[j*3],u0[j*3+1],u0[j*3+2],un[j*3],un[j*3+1],un[j*3+2],o3);
+    const lump = lumpy ? (M.lump[j]-.5)*.07 : 0;
+    ud[j*3]=o3[0]+un[j*3]*lump;ud[j*3+1]=o3[1]+un[j*3+1]*lump;ud[j*3+2]=o3[2]+un[j*3+2]*lump;
+  }
+  const cp = M.clay.geometry.attributes.position.array;
+  for(let i=0;i<nV;i++){ const j=uid[i]; cp[i*3]=ud[j*3];cp[i*3+1]=ud[j*3+1];cp[i*3+2]=ud[j*3+2]; }
+  M.clay.geometry.attributes.position.needsUpdate=true;
+  M.clay.geometry.computeVertexNormals(); M.clay.geometry.computeBoundingSphere();
+
+  // features follow the surface
+  for(const f of M.featureList){
+    displace(f.p.x,f.p.y,f.p.z,f.n.x,f.n.y,f.n.z,o3);
+    f.mesh.position.set(o3[0]+f.n.x*f.lift, o3[1]+f.n.y*f.lift, o3[2]+f.n.z*f.lift);
+    f.mesh.quaternion.setFromUnitVectors(Z1, f.n);
+    if(f.mesh.userData.flip) f.mesh.rotateZ(Math.PI);
+  }
+
+  // wax shell
+  const t = M.thick;
+  M.shell.visible = t>.001;
+  if(M.shell.visible){
+    const sp = M.shell.geometry.attributes.position.array, sc = M.shell.geometry.attributes.color.array;
+    const wc = new THREE.Color(WAXES[S.wax].color), white = tmpC2.set('#ffffff');
+    for(let f=0;f<M.nF;f++){
+      const cr = M.crack[f], gone = M.gone[f];
+      let cx=0,cy=0,cz=0;
+      for(let k=0;k<3;k++){ const i=f*3+k,j=uid[i]; const x=ud[j*3]+un[j*3]*t, y=ud[j*3+1]+un[j*3+1]*t, z=ud[j*3+2]+un[j*3+2]*t; sp[i*3]=x;sp[i*3+1]=y;sp[i*3+2]=z; cx+=x;cy+=y;cz+=z; }
+      cx/=3;cy/=3;cz/=3;
+      const shrink = gone?0: 1 - cr*(.16+.1*M.jit[f]);   // crazed wax separates into chips, with clay showing in the cracks
+      const lift = cr*.012*(.5+M.jit[f]);
+      const j0=uid[f*3];
+      for(let k=0;k<3;k++){ const i=f*3+k;
+        sp[i*3]=cx+(sp[i*3]-cx)*shrink+un[j0*3]*lift; sp[i*3+1]=cy+(sp[i*3+1]-cy)*shrink+un[j0*3+1]*lift; sp[i*3+2]=cz+(sp[i*3+2]-cz)*shrink+un[j0*3+2]*lift;
+        const w = Math.min(.5,cr*.4);
+        sc[i*3]=lerp(wc.r,white.r,w); sc[i*3+1]=lerp(wc.g,white.g,w); sc[i*3+2]=lerp(wc.b,white.b,w);
+      }
+    }
+    M.shell.geometry.attributes.position.needsUpdate=true; M.shell.geometry.attributes.color.needsUpdate=true;
+    M.shell.geometry.computeVertexNormals(); M.shell.geometry.computeBoundingSphere();
+    if(M.glitter.visible){
+      const gp = M.glitter.geometry.attributes.position.array;
+      for(let i=0;i<M.gFace.length;i++){ const f=M.gFace[i]; if(M.gone[f]){gp[i*3]=gp[i*3+1]=gp[i*3+2]=0;continue;} let x=0,y=0,z=0;
+        for(let k=0;k<3;k++){ const b=M.gBary[i*3+k], v=(f*3+k)*3; x+=sp[v]*b;y+=sp[v+1]*b;z+=sp[v+2]*b; }
+        gp[i*3]=x;gp[i*3+1]=y;gp[i*3+2]=z; }
+      M.glitter.geometry.attributes.position.needsUpdate=true; M.glitter.geometry.computeBoundingSphere();
+    }
+  }
+}
+const Z1 = new THREE.Vector3(0,0,1);
+
+/* ---------------- fragments (flying wax flakes) ---------------- */
+const flakes = [];
+const flakeMat = new THREE.MeshPhysicalMaterial({vertexColors:false, color:0xffffff, transparent:true, opacity:.7, roughness:.1, clearcoat:1, side:THREE.DoubleSide, flatShading:true});
+function spawnFlake(f){
+  if(flakes.length>140) return;
+  const sp = M.shell.geometry.attributes.position.array;
+  const g = new THREE.BufferGeometry(); const arr=new Float32Array(9);
+  let cx=0,cy=0,cz=0; for(let k=0;k<9;k+=3){cx+=sp[f*9+k];cy+=sp[f*9+k+1];cz+=sp[f*9+k+2];} cx/=3;cy/=3;cz/=3;
+  for(let k=0;k<9;k+=3){ arr[k]=sp[f*9+k]-cx; arr[k+1]=sp[f*9+k+1]-cy; arr[k+2]=sp[f*9+k+2]-cz; }
+  g.setAttribute('position',new THREE.BufferAttribute(arr,3)); g.computeVertexNormals();
+  const mat = flakeMat.clone(); mat.color.set(WAXES[S.wax].color).lerp(new THREE.Color('#fff'),.4);
+  const m = new THREE.Mesh(g, mat);
+  const p = new THREE.Vector3(cx,cy,cz); jig.localToWorld(p); m.position.copy(p);
+  const j=M.uid[f*3]; const n=new THREE.Vector3(M.un[j*3],M.un[j*3+1],M.un[j*3+2]).transformDirection(jig.matrixWorld);
+  m.quaternion.copy(jig.getWorldQuaternion(new THREE.Quaternion()));
+  scene.add(m);
+  flakes.push({m, v:n.multiplyScalar(1.2+Math.random()*1.6).add(new THREE.Vector3((Math.random()-.5),.8+Math.random(),(Math.random()-.5))), w:new THREE.Vector3(Math.random()*8-4,Math.random()*8-4,Math.random()*8-4), life:1.4});
+}
+function updateFlakes(dt){
+  for(let i=flakes.length-1;i>=0;i--){ const f=flakes[i]; f.life-=dt; f.v.y-=6*dt; f.m.position.addScaledVector(f.v,dt);
+    f.m.rotation.x+=f.w.x*dt; f.m.rotation.y+=f.w.y*dt; f.m.material.opacity=Math.max(0,Math.min(.7,f.life));
+    if(f.life<=0||f.m.position.y<-3){ scene.remove(f.m); f.m.geometry.dispose(); f.m.material.dispose(); flakes.splice(i,1);} }
+}
+
+/* ---------------- audio (shared ASMR engine: asmr.js) ---------------- */
+const audio = SND.audio;
+let fingerX = innerWidth/2;
+const panAt = x => clamp(((x ?? fingerX)/innerWidth)*2-1,-1,1)*.7;   // finger position -> left/right ear
+function sfxCrack(amount){ if(amount>=.95) SND.play('shatter',{pan:panAt()*.4,gap:.15}); else SND.play('crack',{amt:amount,pan:panAt(),gap:.07}); SND.haptic(amount>.5?[12,20,8]:8); }
+function sfxSquish(short=false, amt=.5){ SND.play(FILLS[S.fill].id,{short,amt,pan:panAt(),gap:short?.09:.05}); if(FILLS[S.fill].id==='blocks') SND.haptic([6,10,6]); }
+function sfxPeel(amt=.5){ SND.play('peel',{amt,pan:panAt()}); }
+function sfxTick(){ SND.play('tap'); }
+
+/* ---------------- wax pot ---------------- */
+const pot = new THREE.Group(); scene.add(pot);
+const potBody = new THREE.Mesh(new THREE.CylinderGeometry(1.95,1.6,2.0,9,1,true), new THREE.MeshPhysicalMaterial({color:0xf3d9e6, roughness:.35, clearcoat:.6, side:THREE.DoubleSide, flatShading:true}));
+potBody.position.y=-1; potBody.castShadow=true;
+const potRim = new THREE.Mesh(new THREE.TorusGeometry(1.95,.1,6,9), potBody.material); potRim.rotation.x=Math.PI/2; potRim.rotation.z=Math.PI/9;
+const liquidMat = new THREE.MeshPhysicalMaterial({color:0xffffff, roughness:.08, clearcoat:1, flatShading:true});
+const liquid = new THREE.Mesh(new THREE.CircleGeometry(1.88,9), liquidMat); liquid.rotation.x=-Math.PI/2; liquid.rotation.z=Math.PI/9; liquid.position.y=-.25;
+const ripple = new THREE.Mesh(new THREE.RingGeometry(.9,1,24), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0})); ripple.rotation.x=-Math.PI/2; ripple.position.y=-.23;
+pot.add(potBody, potRim, liquid, ripple);
+const POT_TOP = -1.55; // where the pot group sits when shown
+pot.position.y=-8; pot.visible=false;
+let potGoal=-8;
+
+/* ---------------- interaction ---------------- */
+let yaw=0.35, pitch=.12, vYaw=.0, vPitch=0, idle=0;
+let drag=null, activeDent=null;
+const ndc = new THREE.Vector2();
+function pickClay(e){
+  const r=canvas.getBoundingClientRect(); ndc.set(((e.clientX-r.left)/r.width)*2-1, -((e.clientY-r.top)/r.height)*2+1);
+  raycaster.setFromCamera(ndc,camera);
+  const hit = raycaster.intersectObject(M.clay,false)[0]; return hit||null;
+}
+const triA=new THREE.Vector3(),triB=new THREE.Vector3(),triC=new THREE.Vector3(),bary=new THREE.Vector3();
+function hitToOriginal(hit){
+  const f=hit.faceIndex, pa=M.clay.geometry.attributes.position.array;
+  triA.fromArray(pa,f*9); triB.fromArray(pa,f*9+3); triC.fromArray(pa,f*9+6);
+  const lp = M.clay.worldToLocal(hit.point.clone());
+  THREE.Triangle.getBarycoord(lp,triA,triB,triC,bary);
+  const o=new THREE.Vector3(), n=new THREE.Vector3();
+  for(let k=0;k<3;k++){ const j=M.uid[f*3+k], w=bary.getComponent(k); o.x+=M.u0[j*3]*w;o.y+=M.u0[j*3+1]*w;o.z+=M.u0[j*3+2]*w; n.x+=M.un[j*3]*w;n.y+=M.un[j*3+1]*w;n.z+=M.un[j*3+2]*w; }
+  n.normalize();
+  // pressing direction = mix of inward normal and view direction (in local space)
+  const view = raycaster.ray.direction.clone().transformDirection(new THREE.Matrix4().copy(jig.matrixWorld).invert());
+  const dir = n.clone().negate().multiplyScalar(.6).addScaledVector(view,.4).normalize();
+  return {c:o, dir};
+}
+function canSquish(){ return !S.dipping && S.step!==2; }
+canvas.addEventListener('pointerdown', e=>{
+  audio(); canvas.setPointerCapture(e.pointerId); idle=0;
+  const hit = canSquish()? pickClay(e) : null;
+  if(hit){ fingerX=e.clientX; const h=hitToOriginal(hit); activeDent={c:h.c, dir:h.dir, depth:0, target:1, held:true, cracked:0}; M.dents.push(activeDent); if(M.dents.length>8) M.dents.shift(); drag={squish:true,x:e.clientX,y:e.clientY,id:e.pointerId,dist:0,t:performance.now()}; sfxSquish(); hideHint();
+    if(M.thick>.001 && S.layers>0){ const k=clayParams().crackMul*.24/Math.sqrt(S.layers); for(let f=0;f<M.nF;f++) if(!M.gone[f]) M.crack[f]=Math.min(1,M.crack[f]+Math.random()*k); M.dirty=true; } }
+  else { drag={squish:false,x:e.clientX,y:e.clientY,id:e.pointerId}; canvas.style.cursor='grabbing'; }
+});
+canvas.addEventListener('pointermove', e=>{
+  if(!drag){ // hover cursor
+    if(M && e.pointerType==='mouse' && canSquish()) canvas.classList.toggle('squish', !!pickClay(e));
+    return; }
+  const dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag.x=e.clientX; drag.y=e.clientY;
+  if(drag.squish){
+    const hit=pickClay(e); if(!hit||!activeDent) return; const h=hitToOriginal(hit);
+    if(h.c.distanceTo(activeDent.c)>.16){ activeDent.held=false; activeDent={c:h.c,dir:h.dir,depth:activeDent.depth*.6,target:1,held:true,cracked:0}; M.dents.push(activeDent); if(M.dents.length>8) M.dents.shift(); }
+    // the sound follows the finger: every ~26 px of travel plays a short grain of the filling, louder when faster
+    fingerX=e.clientX; drag.dist+=Math.hypot(dx,dy); const now=performance.now();
+    if(drag.dist>26){ const speed=drag.dist/Math.max(16,now-drag.t); sfxSquish(true, clamp(.3+speed*.35,.3,1)); drag.dist=0; drag.t=now; }
+  } else if(ZOOM.pinching){ vYaw=vPitch=0; } else { vYaw = dx*.006; vPitch = dy*.004; yaw+=vYaw; pitch=clamp(pitch+vPitch,-.9,.9); }
+});
+const endDrag=e=>{ if(!drag) return; if(activeDent){ activeDent.held=false; jiggle(.05); if(FILLS[S.fill].sound==='sticky') sfxPeel(FILLS[S.fill].id==='coconut'?.25:.55); } activeDent=null; drag=null; canvas.style.cursor=''; };
+canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
+// pinch on empty space (or wheel) moves the camera closer, within a range that still leaves room to squish
+const ZOOM=makeZoom(canvas,{canPinch:()=>!(drag&&drag.squish),min:.75,max:1.3});
+
+/* jiggle spring */
+let jw=0, jv=0;
+function jiggle(a){ jv += a*14; }
+
+/* ---------------- dents + cracking per frame ---------------- */
+function updateDents(dt){
+  if(!M.dents.length) return;
+  const cp = clayParams();
+  for(let i=M.dents.length-1;i>=0;i--){
+    const d=M.dents[i];
+    if(d.held){ const goal=cp.maxDepth; d.depth += (goal-d.depth)*Math.min(1,dt*(5+4*cp.paper)); }
+    else { d.depth += (0-d.depth)*Math.min(1,dt*cp.rise); if(d.depth<.0015) { M.dents.splice(i,1); M.dirty=true; continue; } }
+    M.dirty=true;
+    // crack the wax shell under a pressing finger
+    if(d.held && M.thick>.001 && d.depth>.025){
+      const R = SIG*(.85+1.1*d.depth/cp.maxDepth)*(1+.1*S.layers);
+      let newly=0, popped=0;
+      for(let f=0;f<M.nF;f++){
+        if(M.gone[f]) continue;
+        const dx=M.cen0[f*3]-d.c.x, dy=M.cen0[f*3+1]-d.c.y, dz=M.cen0[f*3+2]-d.c.z; const r=Math.sqrt(dx*dx+dy*dy+dz*dz);
+        if(r>R){ // stress spreads: crazed wax elsewhere slowly loosens too
+          if(S.layers>0 && M.crack[f]>.55 && Math.random() < dt*(2.5/S.layers)*cp.crackMul){ M.gone[f]=1; if(Math.random()<.4) spawnFlake(f); popped++; }
+          continue; }
+        const want = clamp(((1-r/R)*1.6*(d.depth/cp.maxDepth)+.15)*cp.crackMul,0,1);
+        if(want>M.crack[f]+.02){ if(M.crack[f]<.12 && want>=.12) newly++; M.crack[f]=want; }
+        // already-cracked wax under the finger gradually flakes off (thicker coats hold on longer)
+        if(S.layers>0 && M.crack[f]>.55 && Math.random() < dt*(30/S.layers)*M.crack[f]*cp.crackMul){ M.gone[f]=1; spawnFlake(f); popped++; }
+      }
+      if(newly||popped){ const amt = clamp((newly+popped*3)/(M.nF*.02),0,1); sfxCrack(.25+amt*.75); S.crunchTotal+=newly; if(popped) M.goneCount+=popped; updateMeter(); }
+    }
+  }
+}
+function waxLeft(){ return S.layers>0 ? Math.max(0, 1 - M.goneCount/M.nF) : 0; }
+function waxGone(){
+  // shed the last bits, then the squishy is bare and ready for a fresh dip
+  for(let f=0;f<M.nF;f++) if(!M.gone[f]){ M.gone[f]=1; if(Math.random()<.12) spawnFlake(f); }
+  sfxCrack(1);
+  S.layers=0; M.thick=M.thickGoal=0; M.glitter.visible=false; M.crack.fill(0); M.gone.fill(0); M.goneCount=0; M.dirty=true;
+  popText('wax all gone!'); updateWaxUI(); updatePlayUI(); renderRecipe();
+}
+function updatePlayUI(){
+  const left = Math.round(waxLeft()*100);
+  $('#waxPct').textContent = left+'%';
+  const bare = S.layers===0;
+  $('#redip').disabled = !bare;
+  $('#redip').textContent = bare ? 'Re-dip ✨' : 'Re-dip 🔒';
+  $('#playTitle').textContent = bare ? 'All bare — dip again!' : 'Crunch it!';
+  $('#redip').classList.toggle('alt', !bare); $('#save').classList.toggle('alt', bare);
+}
+function crunchPercent(){ let c=0; for(let f=0;f<M.nF;f++) if(M.crack[f]>.12) c++; return Math.round(100*c/M.nF); }
+let lastPctShown=-1;
+function updateMeter(){
+  const p = crunchPercent(); $('#crunchPct').textContent = p+'% crunched';
+  if(S.layers>0 && waxLeft() < .35){ waxGone(); return; }
+  updatePlayUI();
+  if(p!==lastPctShown && p>0 && p%25===0 && p>lastPctShown){ popText(['crunch!','so crispy','ASMR!','omg ✨'][p/25-1]||'crunch!'); }
+  if(p>lastPctShown) lastPctShown=p;
+}
+function popText(t){ const el=document.createElement('div'); el.className='pop'; el.textContent=t; el.style.left=(30+Math.random()*40)+'%'; el.style.top=(25+Math.random()*15)+'%'; document.body.appendChild(el); setTimeout(()=>el.remove(),900); }
+
+/* ---------------- dipping ---------------- */
+let dip=null;
+function startDip(){
+  if(S.dipping || S.layers>=4) return;
+  S.dipping=true; audio();
+  liquidMat.color.set(WAXES[S.wax].glitter?'#ffe6f2':WAXES[S.wax].color);
+  M.dents.length=0; M.dirty=true;
+  dip={t:0, yaw0:yaw, pitch0:pitch, splashed:false, splash2:false, layer:S.layers+1};
+  $('#dipBtn').disabled=true;
+}
+function updateDip(dt){
+  if(!dip) return;
+  dip.t+=dt; const t=dip.t;
+  const ease=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;
+  // straighten
+  const st=clamp(t/.5,0,1); yaw=lerp(dip.yaw0, Math.round(dip.yaw0/(Math.PI*2))*Math.PI*2, ease(st)); pitch=lerp(dip.pitch0,0,ease(st));
+  const surfaceY = pot.position.y + liquid.position.y; // world
+  const bottomDip = surfaceY - 1.45;
+  let y;
+  if(t<.5) y=0;
+  else if(t<1.5) y=lerp(0,bottomDip,ease((t-.5)/1));
+  else if(t<2.0) y=bottomDip + Math.sin((t-1.5)*14)*.02;
+  else if(t<3.0) y=lerp(bottomDip,0,ease((t-2.0)/1));
+  else y=0;
+  holder.position.y=y;
+  // coverage: everything below the liquid surface gets wax (local y)
+  const coverLocal = (surfaceY - y)/1;
+  if(dip.layer===1){ waxUniforms.uCover.value = Math.max(waxUniforms.uCover.value===99?-9:waxUniforms.uCover.value, coverLocal); M.thick = M.thickGoal = .028; }
+  if(t>.5 && !dip.splashed && y < surfaceY+1.1){ dip.splashed=true; SND.play('dipIn'); splash(); if(dip.layer>1){ /* heal + thicken */ } }
+  if(t>1.0){ // while submerged: heal old cracks, grow thickness
+    if(dip.layer===1){ M.crack.fill(0); M.gone.fill(0); M.goneCount=0; }
+    if(dip.layer>1){ M.crack.fill(0); M.gone.fill(0); M.goneCount=0; M.thickGoal = .028 + (dip.layer-1)*.02; }
+    M.glitter.visible = !!WAXES[S.wax].glitter;
+    M.shell.material.opacity = Math.min(.97, WAXES[S.wax].op + (dip.layer-1)*.03);
+  }
+  if(t>2.0 && !dip.splash2){ dip.splash2=true; SND.play('dipOut'); splash(); }
+  M.thick += (M.thickGoal-M.thick)*Math.min(1,dt*3);
+  M.dirty=true;
+  if(t>3.2){
+    waxUniforms.uCover.value=99; holder.position.y=0; S.layers=dip.layer; S.dipping=false; dip=null; lastPctShown=-1;
+    jiggle(.06); spawnDrips(); updateWaxUI(); $('#dipBtn').disabled=S.layers>=4;
+    popText(['first coat!','thicker…','extra crispy','max crunch'][S.layers-1]);
+  }
+}
+let rip=0; function splash(){ rip=1; }
+const drips=[];
+function spawnDrips(){
+  // drips slide off the lowest points
+  const pts=[]; for(let j=0;j<M.nU;j++) pts.push(j); pts.sort((a,b)=>M.ud[a*3+1]-M.ud[b*3+1]);
+  const mat=new THREE.MeshPhysicalMaterial({color:WAXES[S.wax].color, roughness:.05, clearcoat:1, transparent:true, opacity:.8});
+  for(let k=0;k<4;k++){ const j=pts[Math.floor(Math.random()*Math.min(30,pts.length))];
+    const m=new THREE.Mesh(new THREE.SphereGeometry(.05,6,5),mat); m.scale.set(1,1.6,1);
+    const p=new THREE.Vector3(M.ud[j*3],M.ud[j*3+1]-.03,M.ud[j*3+2]); jig.localToWorld(p); m.position.copy(p); scene.add(m);
+    drips.push({m, v:0, delay:k*.25+Math.random()*.3, life:2}); }
+}
+function updateDrips(dt){ for(let i=drips.length-1;i>=0;i--){ const d=drips[i]; d.life-=dt; if(d.delay>0){ d.delay-=dt; d.m.scale.y=1.6+ (1-d.delay)*.8; continue; } d.v+=7*dt; d.m.position.y-=d.v*dt; if(d.life<=0||d.m.position.y<pot.position.y-.3){ if(d.m.position.y<pot.position.y && !d.plop){ d.plop=1; SND.play('drip',{gap:.12,pan:(Math.random()-.5)*.6});} scene.remove(d.m); d.m.geometry.dispose(); drips.splice(i,1);} } }
+
+/* ---------------- UI ---------------- */
+function goStep(n){
+  if(n>S.maxStep) return;
+  S.step=n;
+  $$('.step').forEach(s=>s.classList.toggle('on', +s.dataset.step===n));
+  $$('#steps button').forEach((b,i)=>{ b.classList.toggle('on',i===n); b.classList.toggle('done',i<S.maxStep && i!==n); b.disabled=i>S.maxStep; });
+  // pot visibility & camera framing
+  potGoal = n===2 ? POT_TOP-1.35 : -8;
+  if(n===2) pot.visible=true;
+  camTargetGoal.set(0, n===2 ? -1.0 : 0, 0);
+  ground.visible = n!==2;
+  $('#meter').style.opacity = n===3 ? 1 : 0;
+  const hints=['Drag to spin · press to squish','Press it to test the softness','Tap “Dip” to coat it in wax','Press & hold to crack the shell'];
+  showHint(hints[n]);
+  if(n===3){ renderRecipe(); updatePlayUI(); $('#crunchPct').textContent=crunchPercent()+'% crunched'; }
+  requestAnimationFrame(layout);
+}
+function next(){ S.maxStep=Math.max(S.maxStep,S.step+1); goStep(S.step+1); SND.play('step',{dir:1}); }
+$$('[data-next]').forEach(b=>b.addEventListener('click',next));
+$$('#steps button').forEach(b=>b.addEventListener('click',()=>{ const n=+b.dataset.go; if(n!==S.step) SND.play('step',{dir:n>S.step?1:-1}); goStep(n); }));
+
+let hintT=0; function showHint(t){ const h=$('#hint'); h.textContent=t; h.style.opacity=1; clearTimeout(hintT); hintT=setTimeout(hideHint,4500); }
+function hideHint(){ $('#hint').style.opacity=0; }
+
+// bases
+$('#bases').innerHTML = BASES.map((b,i)=>`<button class="base" data-i="${i}"><span class="ico">${b.ico}</span>${b.name}</button>`).join('');
+$$('#bases .base').forEach(el=>el.addEventListener('click',()=>{ S.base=+el.dataset.i; S.color=null; S.maxStep=Math.min(S.maxStep,1); rebuild(); syncUI(); goStep(S.step); }));
+function rebuild(){ yaw=Math.round(yaw/(Math.PI*2))*Math.PI*2+.35; pitch=.12; idle=2; buildModel(); jiggle(.12); SND.play('select',{i:S.base}); }
+
+// clay
+$('#fills').innerHTML = FILLS.map((f,i)=>`<button class="fill" data-i="${i}"><span class="ico">${f.ico}</span>${f.name}</button>`).join('');
+$$('#fills .fill').forEach(el=>el.addEventListener('click',()=>{ S.fill=+el.dataset.i; applyClay(); M.dirty=true; jiggle(.06); SND.play(FILLS[S.fill].id,{tier:'ui',short:true}); }));
+$('#ratio').addEventListener('input',e=>{ S.ratio=+e.target.value; applyClay(); jiggle(.025); });
+function renderSwatches(){
+  const base=BASES[S.base]; const list=[base.color,...SWATCHES.filter(c=>c!==base.color)];
+  const cur=S.color||base.color;
+  $('#swatches').innerHTML = list.map(c=>`<button class="sw ${c===cur?'on':''}" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('') + `<label class="sw custom ${list.includes(cur)?'':'on'}" title="Custom"><input type="color" id="customCol" value="${cur}"></label>`;
+  $$('#swatches .sw[data-c]').forEach(el=>el.addEventListener('click',()=>{ const idx=[...el.parentNode.children].indexOf(el); S.color=el.dataset.c; applyClay(); renderSwatches(); jiggle(.04); SND.play('select',{i:idx+2}); }));
+  $('#customCol').addEventListener('input',e=>{ S.color=e.target.value; applyClay(); $$('#swatches .sw').forEach(s=>s.classList.remove('on')); $('#swatches .custom').classList.add('on'); });
+}
+$$('#face button').forEach(el=>el.addEventListener('click',()=>{ S.face=el.dataset.v; buildFace(); M.dirty=true; syncUI(); sfxTick(); }));
+
+// wax
+$('#waxes').innerHTML = WAXES.map((w,i)=>`<button class="wax" data-i="${i}"><i style="background:${w.css}"></i>${w.name}</button>`).join('');
+$$('#waxes .wax').forEach(el=>el.addEventListener('click',()=>{ if(S.dipping) return; S.wax=+el.dataset.i; liquidMat.color.set(WAXES[S.wax].color); if(M.thick>0){ M.dirty=true; M.glitter.visible=!!WAXES[S.wax].glitter; waxMat.opacity=Math.min(.97,WAXES[S.wax].op+(S.layers-1)*.03);} syncUI(); sfxTick(); }));
+$('#dipBtn').addEventListener('click',startDip);
+function updateWaxUI(){
+  $$('#layers span').forEach((s,i)=>s.classList.toggle('on',i<S.layers));
+  $('#crispLbl').textContent = ['no shell yet','thin & delicate','crispy','extra crispy','max crunch'][S.layers];
+  $('#toPlay').disabled = S.layers===0;
+  $('#dipBtn').textContent = S.layers===0?'Dip 🫕':S.layers>=4?'Fully coated':'Dip again';
+  $('#dipBtn').disabled = S.layers>=4 || S.dipping;
+}
+
+function syncUI(){
+  $$('#bases .base').forEach((el,i)=>el.classList.toggle('on',i===S.base));
+  $$('#face button').forEach(el=>el.classList.toggle('on',el.dataset.v===S.face));
+  $$('#waxes .wax').forEach((el,i)=>el.classList.toggle('on',i===S.wax));
+  $('#ratio').value=S.ratio; renderSwatches(); updateTraits(); updateWaxUI();
+}
+function fillText(){ const F=FILLS[S.fill]; return F.id==='clay' ? `${100-S.ratio}% ultra-light · ${S.ratio}% paper clay` : `${F.name.replace(' (loud!)','')} filling`; }
+function recipeText(){ return [`${BASES[S.base].name}`, fillText(), S.layers?`${WAXES[S.wax].name} wax ×${S.layers}`:'no wax left']; }
+function renderRecipe(){ $('#recipe').innerHTML = recipeText().map(t=>`<span class="chip"><b>${t}</b></span>`).join(''); }
+
+// play
+$('#redip').addEventListener('click',()=>{ if(S.layers>0) return; S.maxStep=Math.max(S.maxStep,2); goStep(2); setTimeout(startDip,600); });
+$('#again').addEventListener('click',()=>{ S.maxStep=0; S.color=null; S.base=(S.base+1)%BASES.length; rebuild(); syncUI(); goStep(0); });
+$('#save').addEventListener('click',savePhoto);
+$('#closeShot').addEventListener('click',()=>$('#modal').classList.remove('on'));
+let shotBlob=null;
+$('#shareShot').addEventListener('click',async()=>{
+  if(!shotBlob) return;
+  const file=new File([shotBlob],'crispy-squishy.png',{type:'image/png'});
+  if(navigator.canShare && navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file], title:'My crispy squishy · corchi squishy'}); }catch(e){} }
+  else { const a=document.createElement('a'); a.href=URL.createObjectURL(shotBlob); a.download='crispy-squishy.png'; a.click(); }
+});
+const LOGO=new Image(); LOGO.src='brand/corchi-logo-256.png';
+function savePhoto(){
+  SND.play('shutter');
+  render(); // ensure fresh frame
+  const W=1080,H=1350, c=document.createElement('canvas'); c.width=W;c.height=H; const g=c.getContext('2d');
+  const bg=g.createLinearGradient(0,0,W,H); bg.addColorStop(0,'#ffe1ec'); bg.addColorStop(.55,'#f3ecff'); bg.addColorStop(1,'#fff0dc'); g.fillStyle=bg; g.fillRect(0,0,W,H);
+  // crop the visible stage (above the panel)
+  const src=renderer.domElement, sw=src.width, sh=src.height, ph=panelH()*renderer.getPixelRatio();
+  const vis=sh-ph, side=Math.min(sw,vis)*.92, sx=(sw-side)/2, sy=Math.max(0,(vis-side)/2);
+  g.save(); g.beginPath(); g.roundRect(60,60,W-120,W-120,48); g.clip(); g.fillStyle='rgba(255,255,255,.45)'; g.fillRect(60,60,W-120,W-120);
+  g.drawImage(src,sx,sy,side,side,60,60,W-120,W-120); g.restore();
+  g.fillStyle='#3b2a33'; g.font='900 64px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif'; g.fillText('my crispy squishy',72,W+40);
+  g.font='700 34px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif'; g.fillStyle='#7a6470';
+  const r=recipeText(); g.fillText(r[0]+' · '+r[2],72,W+100,760); g.fillText(r[1]+' · '+crunchPercent()+'% crunched',72,W+150,760);
+  const lg=LOGO.complete&&LOGO.naturalWidth; if(lg) g.drawImage(LOGO,66,H-104,72,72); g.fillStyle='#ff7aa2'; g.font='900 28px ui-rounded, system-ui, sans-serif'; g.fillText('corchi squishy',lg?150:72,H-58);
+  // QR of the current page, bottom right
+  if(drawQR(g,W-60-132,H-60-132-14,132)){ g.fillStyle='#7a6470'; g.font='800 19px ui-rounded, system-ui, sans-serif'; g.textAlign='center'; g.fillText('scan to make yours',W-60-66,H-30); g.textAlign='left'; }
+  c.toBlob(b=>{ shotBlob=b; $('#shot').src=URL.createObjectURL(b); $('#modal').classList.add('on'); },'image/png');
+}
+
+$('#start').addEventListener('click',()=>{ audio(); SND.play('start'); $('#intro').classList.add('gone'); document.body.classList.remove('introOn'); M.thick=M.thickGoal=0; M.dirty=true; S.step=0; goStep(0); jiggle(.1); });
+
+/* ---------------- layout ---------------- */
+function panelH(){ const p=$('#panel'); return window.innerWidth>=900?0:p.getBoundingClientRect().height; }
+function layout(){
+  const w=window.innerWidth,h=window.innerHeight; renderer.setSize(w,h,false);
+  camera.aspect=w/h;
+  const introOn=!$('#intro').classList.contains('gone');
+  const ph = introOn? h*.42 : panelH();
+  const visH = h - ph - 60;
+  // fit ~3.2 units of height and 3.0 of width into the visible area
+  const vfov = THREE.MathUtils.degToRad(camera.fov);
+  const needH = (S.step===2 && !introOn) ? 5.6 : 3.3;
+  const dH = (needH/2)/Math.tan(vfov/2) * (h/visH);
+  const dW = (3.0/2)/Math.tan(vfov/2)/camera.aspect;
+  camDist = Math.max(dH,dW,6);
+  camera.setViewOffset(w,h,0,(ph-60)/2,w,h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize',layout);
+new ResizeObserver(layout).observe($('#panel'));
+
+/* ---------------- loop ---------------- */
+let last=performance.now(), camD=8;
+function render(){ renderer.render(scene,camera); }
+function tick(now){
+  const dt=Math.min(.05,(now-last)/1000); last=now;
+  // spin
+  idle+=dt;
+  if(!drag && !dip){ vYaw*=.92; vPitch*=.9; yaw+=vYaw; pitch=clamp(pitch+vPitch,-.9,.9);
+    if(idle>2.5 && S.step!==3){ const k=Math.min(1,(idle-2.5)*.5); const goal=Math.round(yaw/(Math.PI*2))*Math.PI*2 + Math.sin(now/1600)*.55; yaw += (goal-yaw)*dt*1.5*k; pitch += (.12-pitch)*dt*k; } }
+  spin.rotation.set(pitch,yaw,0,'XYZ');
+  // bob
+  if(!dip) holder.position.y = Math.sin(now/900)*.05;
+  // jiggle spring
+  const k=120, damp=9; jv += (-k*jw - damp*jv)*dt; jw += jv*dt; jig.scale.set(1-jw*.5,1+jw,1-jw*.5);
+  // pot
+  pot.position.y += (potGoal-pot.position.y)*Math.min(1,dt*5); if(potGoal<-7 && pot.position.y<-7.5) pot.visible=false;
+  if(rip>0){ rip-=dt*1.4; ripple.scale.setScalar(1+(1-rip)*.9); ripple.material.opacity=Math.max(0,rip)*.6; liquid.position.y=-.25+Math.sin(now/60)*.01*rip; }
+  // camera
+  camTarget.lerp(camTargetGoal, Math.min(1,dt*4)); camD += (camDist*ZOOM.k-camD)*Math.min(1,dt*4);
+  camera.position.set(camTarget.x, camTarget.y+camD*.2, camTarget.z+camD*.98); camera.lookAt(camTarget);
+  if(M){ updateDip(dt); updateDents(dt); updateGeometry(); }
+  updateFlakes(dt); updateDrips(dt);
+  render();
+  requestAnimationFrame(tick);
+}
+
+/* ---------------- boot ---------------- */
+buildModel(); syncUI(); layout();
+// show-off model behind the intro: a waxed strawberry
+M.thick=M.thickGoal=.03; S.layers=0; M.shell.material.opacity=.32; M.dirty=true;
+goStep(0); $('#hint').style.opacity=0;
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
