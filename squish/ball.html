@@ -38,6 +38,13 @@
   #accColSw{display:flex;gap:6px;margin:0;overflow-x:auto;scrollbar-width:none;padding:3px}
   #accColSw .sw{width:26px;height:26px;flex:0 0 26px}
   .accbot{display:flex;align-items:center;gap:8px}
+  /* desktop: drag with the mouse, wheel scrolls sideways, soft fade + arrows show there is more */
+  .hscroll{cursor:grab;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 var(--fl,0px),#000 calc(100% - var(--fr,0px)),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 var(--fl,0px),#000 calc(100% - var(--fr,0px)),transparent 100%)}
+  .hscroll.dragging{cursor:grabbing;scroll-snap-type:none}
+  .hwrap{position:relative}
+  .harrow{display:none;position:absolute;top:50%;transform:translateY(-60%);width:28px;height:28px;border-radius:50%;background:#fff;color:var(--ink);font-weight:800;font-size:15px;box-shadow:0 3px 10px rgba(59,42,51,.18);z-index:2;align-items:center;justify-content:center}
+  .harrow.l{left:-8px} .harrow.r{right:-8px}
+  @media (hover:hover) and (pointer:fine){ .hwrap.canl .harrow.l,.hwrap.canr .harrow.r{display:flex} }
   .accbot .undo{flex:0 0 44px;height:44px;border-radius:14px;background:#fff;font-size:20px;font-weight:800;color:var(--ink);box-shadow:0 3px 10px rgba(59,42,51,.06)}
   .accbot .undo:disabled{opacity:.4}
   .accbot .cap{flex:1;margin:0}
@@ -98,7 +105,7 @@
   <section class="step" data-step="2">
     <div class="eyebrow">Step 3 · Add-ins</div>
     <div class="acctabs" id="accTabs" role="tablist"></div>
-    <div class="acc" id="acc"></div>
+    <div class="hwrap"><button class="harrow l" aria-label="Scroll left">‹</button><div class="acc" id="acc"></div><button class="harrow r" aria-label="Scroll right">›</button></div>
     <div class="acccol" id="accCol"><span class="lbl" id="accColLbl">Colour</span><div class="swrow" id="accColSw"></div></div>
     <div class="accbot">
       <button class="undo" id="undo" aria-label="Undo scoop" title="Undo scoop">↶</button>
@@ -943,6 +950,24 @@ $$('#shimmer button').forEach(b=>b.addEventListener('click',()=>{ S.shimmer=b.da
 $('#fills').innerHTML=FILLS.map((f,i)=>`<button class="fill" data-i="${i}"><span class="ico">${f.ico}</span>${f.name}</button>`).join('');
 $$('#fills .fill').forEach(el=>el.addEventListener('click',()=>{ S.fill=+el.dataset.i; S.fillColor=null; S.clarity=null; S.popped=false; sync(); applyState(); jv+=.5; sfxSqueeze({tier:'ui',short:true}); }));
 
+// horizontal scrollers that also work with a mouse: drag, wheel, edge fades and arrows
+function hScroll(el){
+  el.classList.add('hscroll'); const wrap=el.parentElement.classList.contains('hwrap')?el.parentElement:null;
+  const edges=()=>{ const l=el.scrollLeft>2, r=el.scrollLeft<el.scrollWidth-el.clientWidth-2;
+    el.style.setProperty('--fl',l?'26px':'0px'); el.style.setProperty('--fr',r?'26px':'0px');
+    if(wrap){ wrap.classList.toggle('canl',l); wrap.classList.toggle('canr',r); } };
+  let down=null, moved=false;
+  el.addEventListener('pointerdown',e=>{ if(e.pointerType!=='mouse'||e.button!==0) return; down={x:e.clientX,s:el.scrollLeft}; moved=false; });
+  addEventListener('pointermove',e=>{ if(!down) return; const dx=e.clientX-down.x; if(Math.abs(dx)>5){ moved=true; el.classList.add('dragging'); } if(moved) el.scrollLeft=down.s-dx; });
+  addEventListener('pointerup',()=>{ if(!down) return; down=null; el.classList.remove('dragging'); });
+  el.addEventListener('click',e=>{ if(moved){ e.stopPropagation(); e.preventDefault(); moved=false; } },true);   // a drag is not a tap
+  el.addEventListener('wheel',e=>{ if(el.scrollWidth<=el.clientWidth) return; const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY; el.scrollLeft+=d; e.preventDefault(); },{passive:false});
+  el.addEventListener('scroll',edges,{passive:true}); new ResizeObserver(edges).observe(el); el._edges=edges;
+  if(wrap){ wrap.querySelector('.harrow.l').addEventListener('click',()=>el.scrollBy({left:-el.clientWidth*.8,behavior:'smooth'}));
+    wrap.querySelector('.harrow.r').addEventListener('click',()=>el.scrollBy({left:el.clientWidth*.8,behavior:'smooth'})); }
+  edges();
+}
+hScroll($('#acc')); hScroll($('#accTabs')); hScroll($('#accColSw'));
 function renderAcc(){
   $('#accTabs').innerHTML=CATS.map(c=>`<button role="tab" data-c="${c.id}" class="${c.id===S.accCat?'on':''}">${c.name}</button>`).join('');
   $$('#accTabs button').forEach(b=>b.addEventListener('click',()=>{ S.accCat=b.dataset.c; renderAcc(); $('#acc').scrollLeft=0; SND.play('tap'); }));
@@ -956,6 +981,7 @@ function renderAcc(){
   if(IC){ $('#accColLbl').textContent=IC.label; const cur=IC.get();
     $('#accColSw').innerHTML=IC.opts().map(g=>`<button class="sw ${g.id===cur?'on':''}" data-g="${g.id}" title="${g.name}" aria-label="${g.name}" style="background:${g.css||`linear-gradient(135deg,${g.cols[1]},${g.cols[0]} 55%,${g.cols[2]})`}"></button>`).join('');
     $$('#accColSw .sw').forEach((el,i)=>el.addEventListener('click',()=>{ IC.set(el.dataset.g); renderAcc(); SND.play('select',{i:i+1}); })); }
+  ['#acc','#accTabs','#accColSw'].forEach(q=>{ const el=$(q); el._edges&&requestAnimationFrame(el._edges); });
   const f=fullness(); $('#capBar i').style.width=Math.min(100,f)+'%'; $('#capTxt').textContent= f>=90?'full ✨':f+'%';
   $('#capBar').classList.toggle('full',f>=90); $('#undo').disabled=!S.scoops.length;
 }
