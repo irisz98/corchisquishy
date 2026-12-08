@@ -4,18 +4,36 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#fbe7ef">
-<title>Crispy Squish Lab · corchi squishy</title>
+<title>Crispy Squishy Maker · Wax Cracking ASMR | corchi squishy</title>
+<meta name="description" content="Shape the clay, dip it in wax, then squeeze until the crispy shell goes crrrack. A free 3D wax cracking squishy ASMR game for phone and desktop.">
+<meta name="keywords" content="squishy, wax cracking, ASMR, squishy maker, DIY squishy, crispy squishy, squeeze ball, nano tape ball, taba squishy, satisfying game">
+<link rel="canonical" href="https://irisz98.github.io/corchisquishy/squish/crispy.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="corchi squishy">
+<meta property="og:title" content="Crispy Squishy Maker · Wax Cracking ASMR | corchi squishy">
+<meta property="og:description" content="Shape the clay, dip it in wax, then squeeze until the crispy shell goes crrrack. A free 3D wax cracking squishy ASMR game for phone and desktop.">
+<meta property="og:url" content="https://irisz98.github.io/corchisquishy/squish/crispy.html">
+<meta property="og:image" content="https://irisz98.github.io/corchisquishy/squish/brand/corchi-logo-256.png">
+<meta property="og:image:alt" content="corchi squishy corgi logo">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Crispy Squishy Maker · Wax Cracking ASMR | corchi squishy">
+<meta name="twitter:description" content="Shape the clay, dip it in wax, then squeeze until the crispy shell goes crrrack. A free 3D wax cracking squishy ASMR game for phone and desktop.">
+<meta name="twitter:image" content="https://irisz98.github.io/corchisquishy/squish/brand/corchi-logo-256.png">
 <link rel="icon" type="image/png" href="brand/favicon-96.png">
 <link rel="apple-touch-icon" href="brand/corchi-logo-256.png">
 <link rel="stylesheet" href="style.css">
-<script src="lib/qrcode.js"></script>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.custom.min.js"}}</script>
+<link rel="modulepreload" href="./lib/three.custom.min.js">
+<link rel="modulepreload" href="./lib/RoomEnvironment.js">
+<link rel="modulepreload" href="./asmr.js">
+<link rel="modulepreload" href="./share.js">
+<link rel="modulepreload" href="./mobile.js">
 </head>
 <body class="introOn">
 <canvas id="c"></canvas>
 
 <div class="top">
-  <a class="brand" href="./" title="Back to Squishy Lab" style="text-decoration:none;color:inherit"><img class="logo" src="brand/corchi-logo-256.png" alt="corchi squishy"><span class="bt"><b>corchi squishy</b><small>Crispy Squishy</small></span></a>
+  <a class="brand" href="./" title="Back to Squishy Lab" style="text-decoration:none;color:inherit"><img class="logo" src="brand/corchi-logo-256.webp" width="256" height="256" alt="corchi squishy"><span class="bt"><b>corchi squishy</b><small>Crispy Squishy</small></span></a>
   <div class="steps" id="steps">
     <button data-go="0">1</button><button data-go="1">2</button><button data-go="2">3</button><button data-go="3">4</button>
   </div>
@@ -82,7 +100,7 @@
 </div></div>
 
 <div class="intro" id="intro">
-  <img class="introLogo" src="brand/corchi-logo-256.png" alt="corchi squishy">
+  <img class="introLogo" src="brand/corchi-logo-256.webp" width="256" height="256" alt="corchi squishy">
   <div class="crunch-word">crunch!</div>
   <div class="tag">DIY · crispy squishy</div>
   <h1>Make it<br><em>crunchy.</em></h1>
@@ -100,7 +118,7 @@
 
 <script type="module">
 import * as SND from './asmr.js';
-import { drawQR } from './share.js';
+import { drawQR, loadQR } from './share.js';
 import { makeZoom } from './mobile.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
@@ -778,8 +796,8 @@ $('#shareShot').addEventListener('click',async()=>{
   if(navigator.canShare && navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file], title:'My crispy squishy · corchi squishy'}); }catch(e){} }
   else { const a=document.createElement('a'); a.href=URL.createObjectURL(shotBlob); a.download='crispy-squishy.png'; a.click(); }
 });
-const LOGO=new Image(); LOGO.src='brand/corchi-logo-256.png';
-function savePhoto(){
+const LOGO=new Image(); LOGO.src='brand/corchi-logo-256.webp';
+async function savePhoto(){ await loadQR();
   SND.play('shutter');
   render(); // ensure fresh frame
   const W=1080,H=1350, c=document.createElement('canvas'); c.width=W;c.height=H; const g=c.getContext('2d');
