@@ -576,7 +576,8 @@ function updatePullTarget(){ const b=ballScreen(); pullT=0; for(const p of press
 canvas.addEventListener('pointerdown',e=>{
   audio(); canvas.setPointerCapture(e.pointerId); idle=0;
   let onBall=false;
-  if(S.step===3){ const b=ballScreen(); onBall = Math.hypot(e.clientX-b.cx,e.clientY-b.cy) < b.rad*2.2 || !!hitSkin(e); }
+  { const b=ballScreen(); // step 4: generous area for two-hand squeezing; steps 1-3: press the ball itself, drag outside it to spin
+    onBall = S.step===3 ? (Math.hypot(e.clientX-b.cx,e.clientY-b.cy) < b.rad*2.2 || !!hitSkin(e)) : (!!hitSkin(e) || Math.hypot(e.clientX-b.cx,e.clientY-b.cy) < b.rad*.95); }
   if(onBall){ const first=!holding(); { const b=ballScreen(); presses.set(e.pointerId,{dist:0,t:performance.now(),x:e.clientX,y:e.clientY,d0:Math.hypot(e.clientX-b.cx,e.clientY-b.cy),rad:b.rad}); } aimHands(); if(first) sfxSqueeze({pan:panAt(e.clientX)*.5}); hideHint(); }
   else drag={x:e.clientX,y:e.clientY,id:e.pointerId};
 });
@@ -599,7 +600,7 @@ function updateDents(dt){
   const held=holding();
   if(!held) pullT=0; pull += (pullT-pull)*Math.min(1,dt*(held?6:F.rise*1.5)); if(pull>.05 && Math.random()<dt*2*pull) SND.play('stretch',{amt:pull,gap:.22});
   squeeze += ((held?1-pull*.95:0)-squeeze)*Math.min(1,dt*(held?3.2:F.rise*1.2));
-  handsIn += ((S.step===3?1:0)-handsIn)*Math.min(1,dt*3);
+  handsIn += ((S.step===3||holding()?1:0)-handsIn)*Math.min(1,dt*3);
   if(S.step===3 || handsIn>.01) updateHandDents();
   deepest=squeeze;
   // once the crispy core has cracked, each squeeze kneads clay and filling together
@@ -619,7 +620,7 @@ function updateDents(dt){
   coreCool-=dt;
   // only the thumbs pressing the centre load the wax core; squeezing the edges just plays with the filling
   if(S.core && !S.burst){
-    if(thumbMode>.6 && squeeze>.65){ S.pressure=Math.min(1,S.pressure+dt*.8);
+    if(S.step===3 && thumbMode>.6 && squeeze>.65){ S.pressure=Math.min(1,S.pressure+dt*.8);
       if(coreCool<=0){ coreCool=.28; SND.play('coreCrack',{amt:S.pressure,pan:(Math.random()-.5)*.4}); SND.haptic(8); }
       const w=S.pressure*.035; waxShell.scale.set(1+w*Math.sin(performance.now()/40),1-w,1+w); }
     else { S.pressure=Math.max(0,S.pressure-dt*.5); waxShell.scale.setScalar(1); }
@@ -679,7 +680,7 @@ function goStep(n){
   if(n>S.maxStep) return; const sealing = n===3 && S.step!==3; S.step=n;
   $$('.step').forEach(s=>s.classList.toggle('on',+s.dataset.step===n));
   $$('#steps button').forEach((b,i)=>{ b.classList.toggle('on',i===n); b.classList.toggle('done',i<S.maxStep&&i!==n); b.disabled=i>S.maxStep; });
-  showHint(['Drag to spin','Your filling goes around the core','Tap an add-in to drop in a spoonful','Hold to squeeze · drag outward to stretch · thumbs on the centre crack the core'][n]);
+  showHint(['Press the ball to squish · drag around it to spin','Your filling goes around the core · press to feel it','Tap an add-in to drop in a spoonful · press to mix','Hold to squeeze · drag outward to stretch · thumbs on the centre crack the core'][n]);
   if(n===3){ renderRecipe(); if(sealing){ SND.play('seal'); popText('sealed!'); jv+=1.2; } }
   if(n!==3){ dents.length=0; }
   applyState(); updateBlendUI(); requestAnimationFrame(layout);
