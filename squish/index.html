@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#fbe7ef">
-<title>Crispy Squish Lab</title>
+<title>Crispy Squish Lab · corchi squishy</title>
+<link rel="icon" type="image/png" href="brand/favicon-96.png">
+<link rel="apple-touch-icon" href="brand/corchi-logo-256.png">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
@@ -12,7 +14,7 @@
 <canvas id="c"></canvas>
 
 <div class="top">
-  <div class="brand"><i></i>Crispy Squish Lab</div>
+  <div class="brand"><img class="logo" src="brand/corchi-logo-256.png" alt="corchi squishy"><span class="bt"><b>corchi squishy</b><small>Crispy Squish Lab</small></span></div>
   <div class="steps" id="steps">
     <button data-go="0">1</button><button data-go="1">2</button><button data-go="2">3</button><button data-go="3">4</button>
   </div>
@@ -82,12 +84,14 @@
 </div></div>
 
 <div class="intro" id="intro">
+  <img class="introLogo" src="brand/corchi-logo-256.png" alt="corchi squishy">
   <div class="crunch-word">crunch!</div>
   <div class="tag">DIY · crispy squishy</div>
   <h1>Make it<br><em>crunchy.</em></h1>
   <p>Pick a shape, knead your clay, dip it in wax, then press until the shell goes <b>crrrack</b>.</p>
   <button class="next" id="start">Make a crispy squishy</button>
   <a class="next alt" href="ball.html" style="display:block;text-decoration:none;margin-top:10px;max-width:340px;width:100%">Make a handmade ball 🫧</a>
+  <div class="poweredby">by corchi squishy</div>
 </div>
 
 <div class="modal" id="modal"><div class="box">
@@ -822,6 +826,7 @@ $('#shareShot').addEventListener('click',async()=>{
   if(navigator.canShare && navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file], title:'My crispy squishy · corchi squishy'}); }catch(e){} }
   else { const a=document.createElement('a'); a.href=URL.createObjectURL(shotBlob); a.download='crispy-squishy.png'; a.click(); }
 });
+const LOGO=new Image(); LOGO.src='brand/corchi-logo-256.png';
 function savePhoto(){
   sfxBloop(1200,900,.1,.08);
   render(); // ensure fresh frame
@@ -835,7 +840,7 @@ function savePhoto(){
   g.fillStyle='#3b2a33'; g.font='900 64px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif'; g.fillText('my crispy squishy',72,W+40);
   g.font='700 34px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif'; g.fillStyle='#7a6470';
   const r=recipeText(); g.fillText(r[0]+' · '+r[2],72,W+100); g.fillText(r[1]+' · '+crunchPercent()+'% crunched',72,W+150);
-  g.fillStyle='#ff7aa2'; g.font='900 28px ui-rounded, system-ui, sans-serif'; g.fillText('● corchi squishy',72,H-50);
+  const lg=LOGO.complete&&LOGO.naturalWidth; if(lg) g.drawImage(LOGO,64,H-118,84,84); g.fillStyle='#ff7aa2'; g.font='900 28px ui-rounded, system-ui, sans-serif'; g.fillText('corchi squishy',lg?160:72,H-64);
   c.toBlob(b=>{ shotBlob=b; $('#shot').src=URL.createObjectURL(b); $('#modal').classList.add('on'); },'image/png');
 }
 

@@ -20,6 +20,14 @@
   .top{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 14px) 18px 0;display:flex;align-items:center;justify-content:space-between;pointer-events:none;z-index:5}
   .brand{font-weight:800;letter-spacing:-.02em;font-size:17px;display:flex;align-items:center;gap:8px}
   .brand i{width:10px;height:10px;border-radius:50%;background:var(--pink);box-shadow:0 0 0 4px #ffd3e1}
+  .brand{pointer-events:auto}
+  .brand .logo{width:40px;height:40px;flex:none;filter:drop-shadow(0 3px 6px rgba(120,60,90,.18))}
+  .brand .bt{display:flex;flex-direction:column;line-height:1.05}
+  .brand .bt b{font-size:16px;font-weight:900;letter-spacing:-.02em}
+  .brand .bt small{font-size:11px;font-weight:800;color:var(--ink2);letter-spacing:.02em}
+  .brand .modelink{margin-left:2px}
+  .intro .introLogo{width:92px;height:92px;margin:0 auto 6px;display:block;filter:drop-shadow(0 8px 16px rgba(120,60,90,.2))}
+  .intro .poweredby{margin-top:14px;font-size:12px;font-weight:800;color:var(--ink2);letter-spacing:.04em}
   .steps{display:flex;gap:6px;pointer-events:auto}
   .steps button{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.65);font-size:12px;font-weight:800;color:var(--ink2);box-shadow:0 2px 8px rgba(59,42,51,.06);transition:.25s}
   .steps button.on{background:var(--ink);color:#fff;transform:scale(1.08)}
