@@ -142,7 +142,7 @@ const SKINS = [
 ];
 // cost = fullness % per scoop, n = items per scoop
 const ACC = [
-  {id:'glitter', name:'Glitter', e:'✨', cost:5,  n:140},
+  {id:'glitter', name:'Glitter', e:'✨', cost:5,  n:220},
   {id:'pearl',   name:'Pearls', e:'🤍', cost:9,  n:6},
   {id:'shell',   name:'Shells', e:'🐚', cost:11, n:3},
   {id:'gummy',   name:'Gummies', e:'🧸', cost:12, n:4},
@@ -171,7 +171,10 @@ const rim=new THREE.DirectionalLight(0xd6e8ff,1.2); rim.position.set(-4,2,-3); s
 function blobTex(){ const c=document.createElement('canvas'); c.width=c.height=128; const g=c.getContext('2d'); const gr=g.createRadialGradient(64,64,0,64,64,64); gr.addColorStop(0,'rgba(70,50,110,.28)'); gr.addColorStop(.55,'rgba(70,50,110,.1)'); gr.addColorStop(1,'rgba(70,50,110,0)'); g.fillStyle=gr; g.fillRect(0,0,128,128); return new THREE.CanvasTexture(c); }
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(3.6,3.6),new THREE.MeshBasicMaterial({map:blobTex(),transparent:true,depthWrite:false}));
 ground.rotation.x=-Math.PI/2; ground.position.y=-1.6; scene.add(ground);
-function sparkleTexture(){ const c=document.createElement('canvas'); c.width=c.height=64; const g=c.getContext('2d'); const gr=g.createRadialGradient(32,32,0,32,32,32); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.2,'rgba(255,255,255,.8)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64); g.fillStyle='#fff'; g.fillRect(30,4,4,56); g.fillRect(4,30,56,4); return new THREE.CanvasTexture(c); }
+function sparkleTexture(){ const c=document.createElement('canvas'); c.width=c.height=128; const g=c.getContext('2d'); const gr=g.createRadialGradient(64,64,0,64,64,64); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.06,'rgba(255,255,255,.9)'); gr.addColorStop(.16,'rgba(255,255,255,.12)'); gr.addColorStop(.4,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,128,128);
+  // four-point star rays
+  g.translate(64,64); for(const rot of [0,Math.PI/2]){ g.save(); g.rotate(rot); const lg=g.createLinearGradient(-64,0,64,0); lg.addColorStop(0,'rgba(255,255,255,0)'); lg.addColorStop(.5,'rgba(255,255,255,1)'); lg.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=lg; g.beginPath(); g.moveTo(-64,0); g.quadraticCurveTo(0,-3,64,0); g.quadraticCurveTo(0,3,-64,0); g.fill(); g.restore(); }
+  return new THREE.CanvasTexture(c); }
 const SPARK=sparkleTexture();
 
 const squashG=new THREE.Group(); scene.add(squashG);
@@ -243,38 +246,58 @@ const accGroup=new THREE.Group(); jig.add(accGroup);
 let items=[]; // {obj, p0, kind, scoop, rotV}
 const glitterPts=[]; // per scoop Points
 function physMat(color,opts={}){ return new THREE.MeshPhysicalMaterial(Object.assign({color,roughness:.2,clearcoat:1,clearcoatRoughness:.05},opts)); }
+// 2026 candy palette: saturated but soft, glossy, a little holographic
+const CANDY = ['#ff4f8b','#ff8fc1','#ffd23f','#ff9a5c','#58d6b4','#3fc1ff','#8f7bff','#c56bff','#ff6f61'];
+function glow(m,amt=.18){ m.emissive=m.color.clone(); m.emissiveIntensity=amt; return m; }
 function makeItem(kind){
-  const c=pick(PASTEL);
+  const c=pick(CANDY);
   switch(kind){
-    case 'pearl': return new THREE.Mesh(new THREE.SphereGeometry(rnd(.05,.075),16,12), physMat('#fffaf4',{roughness:.12,iridescence:1,iridescenceIOR:1.6,sheen:.5}));
-    case 'shell': { const sh=new THREE.Shape(); const N=9; sh.moveTo(0,0); for(let i=0;i<=N*2;i++){ const a=Math.PI*(.1+.8*i/(N*2)); const r=(i%2? .14:.155); sh.lineTo(Math.cos(a)*r,Math.sin(a)*r); } sh.lineTo(0,0);
-      const g=new THREE.ExtrudeGeometry(sh,{depth:.02,bevelEnabled:true,bevelSize:.01,bevelThickness:.01,bevelSegments:1}); g.center();
-      return new THREE.Mesh(g, physMat(pick(['#ffd8cc','#ffe9f2','#fff3e3','#f4e3ff']),{iridescence:.9,roughness:.25})); }
-    case 'gummy': { const grp=new THREE.Group(); const m=physMat(pick(['#ff6b8b','#ffb547','#7ed957','#6ec6ff','#c58cff','#ff9f43']),{transparent:true,opacity:.78,roughness:.15});
-      const body=new THREE.Mesh(new THREE.SphereGeometry(.075,12,10),m); body.scale.set(1,1.15,.8); grp.add(body);
-      const head=new THREE.Mesh(new THREE.SphereGeometry(.058,12,10),m); head.position.y=.11; grp.add(head);
+    case 'pearl': { const tint=pick(['#ffffff','#fff0f6','#f3eeff','#fff7e6']);
+      return new THREE.Mesh(new THREE.SphereGeometry(rnd(.055,.08),20,16), glow(physMat(tint,{roughness:.08,metalness:.15,iridescence:1,iridescenceIOR:1.8,iridescenceThicknessRange:[200,600],sheen:1,sheenColor:new THREE.Color('#ffd6f0')}),.12)); }
+    case 'shell': { const sh=new THREE.Shape(); const N=9; sh.moveTo(0,0); for(let i=0;i<=N*2;i++){ const a=Math.PI*(.1+.8*i/(N*2)); const r=(i%2? .14:.16); sh.lineTo(Math.cos(a)*r,Math.sin(a)*r); } sh.lineTo(0,0);
+      const g=new THREE.ExtrudeGeometry(sh,{depth:.02,bevelEnabled:true,bevelSize:.012,bevelThickness:.012,bevelSegments:2}); g.center();
+      return new THREE.Mesh(g, glow(physMat(pick(['#ffb3cf','#ffc9a8','#d9c2ff','#a8e6ff']),{metalness:.2,roughness:.15,iridescence:1,iridescenceIOR:1.7}),.15)); }
+    case 'gummy': { const grp=new THREE.Group(); const m=glow(physMat(pick(['#ff3d6e','#ffb21f','#45d86b','#2ec4ff','#a86bff','#ff7a2e']),{transparent:true,opacity:.85,roughness:.06,clearcoat:1,ior:1.5}),.35);
+      const body=new THREE.Mesh(new THREE.SphereGeometry(.075,14,12),m); body.scale.set(1,1.15,.8); grp.add(body);
+      const head=new THREE.Mesh(new THREE.SphereGeometry(.058,14,12),m); head.position.y=.11; grp.add(head);
       for(const s of [-1,1]){ const ear=new THREE.Mesh(new THREE.SphereGeometry(.024,8,6),m); ear.position.set(s*.045,.16,0); grp.add(ear);
         const arm=new THREE.Mesh(new THREE.SphereGeometry(.03,8,6),m); arm.position.set(s*.07,.03,0); grp.add(arm);
         const leg=new THREE.Mesh(new THREE.SphereGeometry(.034,8,6),m); leg.position.set(s*.045,-.085,0); grp.add(leg); }
       return grp; }
-    case 'tube': return new THREE.Mesh(new THREE.CylinderGeometry(.032,.032,rnd(.09,.15),10), physMat(c,{transparent:true,opacity:.8,roughness:.1}));
-    case 'gear': { const sh=new THREE.Shape(); const N=12; for(let i=0;i<=N*8;i++){ const a=i/(N*8)*Math.PI*2; const r=.075+.035*Math.pow(Math.abs(Math.cos(a*N/2)),.6); const x=Math.cos(a)*r,y=Math.sin(a)*r; i?sh.lineTo(x,y):sh.moveTo(x,y); }
-      const hole=new THREE.Path(); hole.absarc(0,0,.03,0,Math.PI*2,true); sh.holes.push(hole);
-      const g=new THREE.ExtrudeGeometry(sh,{depth:.018,bevelEnabled:false}); g.center();
-      return new THREE.Mesh(g, physMat(pick(['#ffffff','#fff1a8','#ffc2d6','#cdb8ff','#bfe3ff']),{roughness:.35})); }
-    case 'snow': { const grp=new THREE.Group(); const m=physMat('#ffffff',{roughness:.2,iridescence:.6,emissive:new THREE.Color('#dbeaff'),emissiveIntensity:.15});
-      for(let i=0;i<3;i++){ const b=new THREE.Mesh(new THREE.BoxGeometry(.24,.02,.012),m); b.rotation.z=i*Math.PI/3; grp.add(b);
-        for(const s of [-1,1]) for(const t of [-1,1]){ const tw=new THREE.Mesh(new THREE.BoxGeometry(.05,.014,.01),m); const a=i*Math.PI/3; const px=Math.cos(a)*.075*s, py=Math.sin(a)*.075*s; tw.position.set(px,py,0); tw.rotation.z=a+t*Math.PI/4; grp.add(tw); } }
+    case 'tube': { const grp=new THREE.Group(); const L=rnd(.1,.16);
+      const m=glow(physMat(c,{transparent:true,opacity:.88,roughness:.05,iridescence:.8,iridescenceIOR:1.5}),.3);
+      const t=new THREE.Mesh(new THREE.CylinderGeometry(.036,.036,L,14,1,true),m); grp.add(t);
+      const inner=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,L*1.001,12,1,true),physMat('#ffffff',{side:THREE.BackSide,roughness:.3})); grp.add(inner);
+      for(const y of [-L/2,L/2]){ const ring=new THREE.Mesh(new THREE.RingGeometry(.02,.036,14),m); ring.position.y=y; ring.rotation.x=Math.PI/2; ring.material.side=THREE.DoubleSide; grp.add(ring); }
       return grp; }
-    case 'conch': { const grp=new THREE.Group(); const m=physMat(pick(['#ffe3d3','#ffd0dc','#fff0d9','#efe2ff']),{roughness:.3,iridescence:.5});
-      for(let i=0;i<7;i++){ const t=i/6; const r=.055*(1-t*.75); const a=t*Math.PI*3.2; const s=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),m); s.position.set(Math.cos(a)*.035*(1-t),t*.14,Math.sin(a)*.035*(1-t)); grp.add(s); }
+    case 'gear': { // daisy: glossy petals + glowing centre
+      const petal=pick(['#ffffff','#ffffff','#ffd1e6','#e3d6ff','#cfeeff']), mid=pick(['#ffd23f','#ffb21f','#ff8fc1']);
+      const sh=new THREE.Shape(); const N=12; for(let i=0;i<=N*8;i++){ const a=i/(N*8)*Math.PI*2; const r=.06+.055*Math.pow(Math.abs(Math.cos(a*N/2)),.55); const x=Math.cos(a)*r,y=Math.sin(a)*r; i?sh.lineTo(x,y):sh.moveTo(x,y); }
+      const g=new THREE.ExtrudeGeometry(sh,{depth:.016,bevelEnabled:true,bevelSize:.006,bevelThickness:.006,bevelSegments:1}); g.center();
+      const grp=new THREE.Group(); grp.add(new THREE.Mesh(g, glow(physMat(petal,{roughness:.2,sheen:.6}),.12)));
+      const dot=new THREE.Mesh(new THREE.SphereGeometry(.04,14,10),glow(physMat(mid,{roughness:.25}),.35)); dot.scale.z=.55; grp.add(dot);
       return grp; }
-    case 'ice': { const grp=new THREE.Group(); const m=physMat(pick(['#e8f6ff','#f0e8ff','#ffe8f2','#e8fff4','#ffffff']),{transparent:true,opacity:.55,roughness:.05,ior:1.5});
+    case 'snow': { const grp=new THREE.Group(); const m=glow(physMat(pick(['#e9f6ff','#f6ecff','#ffffff']),{roughness:.05,metalness:.6,iridescence:1,iridescenceIOR:2.0,iridescenceThicknessRange:[150,500]}),.25);
+      for(let i=0;i<3;i++){ const b=new THREE.Mesh(new THREE.BoxGeometry(.26,.022,.012),m); b.rotation.z=i*Math.PI/3; grp.add(b);
+        for(const s of [-1,1]) for(const t of [-1,1]){ const tw=new THREE.Mesh(new THREE.BoxGeometry(.055,.016,.01),m); const a=i*Math.PI/3; tw.position.set(Math.cos(a)*.08*s,Math.sin(a)*.08*s,0); tw.rotation.z=a+t*Math.PI/4; grp.add(tw); } }
+      return grp; }
+    case 'conch': { const grp=new THREE.Group(); const m=glow(physMat(pick(['#ffb3cf','#ffd0b0','#e6d4ff','#ffe8f2']),{roughness:.12,metalness:.15,iridescence:1,iridescenceIOR:1.7}),.15);
+      for(let i=0;i<8;i++){ const t=i/7; const r=.06*(1-t*.78); const a=t*Math.PI*3.4; const sp=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),m); sp.position.set(Math.cos(a)*.04*(1-t),t*.16,Math.sin(a)*.04*(1-t)); grp.add(sp); }
+      return grp; }
+    case 'ice': { const grp=new THREE.Group(); const m=glow(physMat(pick(['#9fe2ff','#c9b8ff','#ffb8d9','#9ff0d0','#fff0a0']),{transparent:true,opacity:.62,roughness:.02,ior:1.5,iridescence:.5}),.3);
       const b=new THREE.Mesh(new THREE.BoxGeometry(.16,.09,.08),m); grp.add(b);
-      for(const x of [-.04,.04]) { const st=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.03,10),m); st.position.set(x,.058,0); grp.add(st); }
+      for(const x of [-.04,.04]) { const st=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.03,12),m); st.position.set(x,.058,0); grp.add(st); }
       return grp; }
   }
 }
+// twinkling holographic glitter: each flake flashes on its own beat and shifts hue
+const glitterVS=`attribute vec3 color; attribute float phase; uniform float uTime; uniform float uSize; varying vec3 vCol; varying float vTw;
+void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); float tw=pow(0.5+0.5*sin(uTime*(2.0+phase*3.0)+phase*40.0),6.0); vTw=tw;
+  float h=fract(phase*3.7+uTime*0.12); vec3 holo=clamp(abs(mod(h*6.0+vec3(0.0,4.0,2.0),6.0)-3.0)-1.0,0.0,1.0); vCol=mix(color,holo,0.45);
+  gl_PointSize=uSize*(0.35+2.2*tw)/(-mv.z); gl_Position=projectionMatrix*mv; }`;
+const glitterFS=`uniform sampler2D uMap; uniform float uOpacity; varying vec3 vCol; varying float vTw;
+void main(){ vec4 t=texture2D(uMap,gl_PointCoord); gl_FragColor=vec4(mix(vCol,vec3(1.0),vTw*0.35)*(0.3+1.5*vTw), t.a*uOpacity); }`;
+const glitterUniforms={uTime:{value:0},uSize:{value:120},uMap:{value:null}};
 function randomSpot(minR){
   for(let tries=0;tries<30;tries++){
     const v=new THREE.Vector3().randomDirection().multiplyScalar(rnd(minR,FR*.86));
@@ -286,15 +309,18 @@ function addScoop(kind){
   const A=ACC.find(a=>a.id===kind); const scoopId=S.scoops.length; S.scoops.push(kind);
   const minR=(S.core?CORE_R+.12:.1);
   if(kind==='glitter'){
-    const pos=new Float32Array(A.n*3), col=new Float32Array(A.n*3), p0=[]; const pal=[[1,.8,.92],[.85,.8,1],[.78,.95,1],[1,.96,.78],[1,1,1]];
-    for(let i=0;i<A.n;i++){ const v=new THREE.Vector3().randomDirection().multiplyScalar(Math.cbrt(rnd(.03,1))*FR*.93); p0.push(v); col.set(pick(pal),i*3); }
-    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('color',new THREE.BufferAttribute(col,3));
-    const pts=new THREE.Points(g,new THREE.PointsMaterial({size:.06,map:SPARK,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
-    pts.renderOrder=7; accGroup.add(pts); glitterPts.push({pts,p0,scoop:scoopId,born:performance.now()});
+    const pos=new Float32Array(A.n*3), col=new Float32Array(A.n*3), ph=new Float32Array(A.n), p0=[]; const pal=[[1,.55,.8],[.75,.6,1],[.5,.9,1],[1,.88,.5],[1,1,1]];
+    for(let i=0;i<A.n;i++){ const v=new THREE.Vector3().randomDirection().multiplyScalar(Math.cbrt(rnd(.03,1))*FR*.93); p0.push(v); col.set(pick(pal),i*3); ph[i]=Math.random(); }
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('color',new THREE.BufferAttribute(col,3)); g.setAttribute('phase',new THREE.BufferAttribute(ph,1));
+    glitterUniforms.uMap.value=SPARK;
+    const mat=new THREE.ShaderMaterial({uniforms:{...glitterUniforms,uOpacity:{value:0}},vertexShader:glitterVS,fragmentShader:glitterFS,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
+    mat.uniforms.uTime=glitterUniforms.uTime; mat.uniforms.uSize=glitterUniforms.uSize;
+    const pts=new THREE.Points(g,mat);
+    pts.renderOrder=9; accGroup.add(pts); glitterPts.push({pts,p0,scoop:scoopId,born:performance.now()});
   } else {
     for(let i=0;i<A.n;i++){
       const obj=makeItem(kind); obj.scale.setScalar(1.35); const p0=randomSpot(minR);
-      obj.quaternion.random(); accGroup.add(obj);
+      obj.quaternion.random(); obj.traverse(o=>{ if(o.isMesh) o.renderOrder=8; }); accGroup.add(obj);
       items.push({obj,p0,kind,scoop:scoopId,drop:rnd(0,.35),t:0, wob:new THREE.Vector3(), wv:new THREE.Vector3()});
     }
   }
@@ -346,7 +372,7 @@ function updateItems(dt){
     it.obj.rotation.x+=it.wv.length()*dt*2;
     if(it.wv.lengthSq()>1e-5) moving=true;
   }
-  for(const g of glitterPts){ const age=(performance.now()-g.born)/1000; g.pts.material.opacity=Math.min(1,age*2); }
+  for(const g of glitterPts){ const age=(performance.now()-g.born)/1000; g.pts.material.uniforms.uOpacity.value=Math.min(1,age*2); }
   return moving;
 }
 
@@ -383,57 +409,75 @@ function updateFillLook(){
   iceMesh.visible = F.id==='slush' && b<.9;
 }
 
-/* ---------------- hands ---------------- */
-const hands=new THREE.Group(); scene.add(hands);
-const handSkin=new THREE.MeshPhysicalMaterial({color:'#f2c9b3',roughness:.6,sheen:.7,sheenColor:new THREE.Color('#ffd6c9'),sheenRoughness:.5});
-const nailMat=new THREE.MeshPhysicalMaterial({color:'#ff8fb1',roughness:.12,clearcoat:1,clearcoatRoughness:.05});
-const sleeveMat=new THREE.MeshPhysicalMaterial({color:'#d9ccff',roughness:.9,sheen:1,sheenColor:new THREE.Color('#ffffff')});
-const HAND=[];
-function makeHand(side){
-  const h={side, g:new THREE.Group(), fingers:[]};
-  const palm=new THREE.Mesh(new THREE.SphereGeometry(.38,20,16),handSkin); palm.scale.set(.45,1,.95); h.palm=palm; h.g.add(palm);
-  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.2,.9,6,14),handSkin); h.arm=arm; h.g.add(arm);
-  const sleeve=new THREE.Mesh(new THREE.CylinderGeometry(.27,.3,.8,18),sleeveMat); h.sleeve=sleeve; h.g.add(sleeve);
-  // four fingers hug the back of the ball, the thumb presses on the front
-  const defs=[{y:.36,a:1.05,r:.075},{y:.14,a:1.2,r:.08},{y:-.08,a:1.15,r:.078},{y:-.28,a:.95,r:.07},{y:.0,a:-.95,r:.09,thumb:true}];
-  for(const d of defs){ const segs=[]; for(let k=0;k<3;k++){ const m=new THREE.Mesh(new THREE.CapsuleGeometry(d.r,.1,4,10),handSkin); h.g.add(m); segs.push(m); }
-    const nail=new THREE.Mesh(new THREE.SphereGeometry(d.r*.85,10,8),nailMat); nail.scale.set(1,.45,1.25); h.g.add(nail);
-    h.fingers.push({...d,segs,nail}); }
-  hands.add(h.g); return h;
+/* ---------------- hands ----------------
+   Real-life scale: the ball is ~6 cm across, so a hand is ~3x its diameter.
+   Each hand is built hugging the ball from its "contact" side, then turned
+   around the view axis to wherever the player squeezes. */
+const handSkin=new THREE.MeshPhysicalMaterial({color:'#f2c6ae',roughness:.55,sheen:.8,sheenColor:new THREE.Color('#ffd9cc'),sheenRoughness:.45});
+const nailMat=new THREE.MeshPhysicalMaterial({color:'#ff7fa8',roughness:.08,clearcoat:1,clearcoatRoughness:.03,iridescence:.4});
+const sleeveMat=new THREE.MeshPhysicalMaterial({color:'#d9ccff',roughness:.95,sheen:1,sheenColor:new THREE.Color('#ffffff')});
+const handsRoot=new THREE.Group(); scene.add(handsRoot);
+function tube(pts,rad,mat){ const curve=new THREE.CatmullRomCurve3(pts); const m=new THREE.Mesh(new THREE.TubeGeometry(curve,24,rad,12,false),mat); return {m,curve}; }
+function buildHand(side){
+  const g=new THREE.Group(); const H={side,g,angle:side>0?0:Math.PI,target:side>0?0:Math.PI,push:0};
+  const add=o=>{ o.renderOrder=11; g.add(o); return o; };
+  // palm: a broad pad cupping the side of the ball, slightly behind it
+  const palm=add(new THREE.Mesh(new THREE.SphereGeometry(1,28,20),handSkin)); palm.scale.set(.42,1.15,1.05); palm.position.set(side*(R+.38),-.1,-.55);
+  // fingers wrap around the back of the ball
+  const fdefs=[{y:.72,len:1.45,r:.21},{y:.27,len:1.75,r:.235},{y:-.2,len:1.7,r:.23},{y:-.62,len:1.35,r:.2}];
+  for(const f of fdefs){
+    const rr=Math.sqrt(Math.max(.15,R*R-f.y*f.y*.75))+f.r*.85; const pts=[];
+    for(let k=0;k<=6;k++){ const th=-.25+f.len*k/6; pts.push(new THREE.Vector3(side*Math.cos(th)*rr*(k===0?1.12:1), f.y*(1-.08*k/6), -Math.sin(th)*rr-(k===0?.25:0))); }
+    const t=tube(pts,f.r,handSkin); add(t.m);
+    const tip=pts[6]; const cap=add(new THREE.Mesh(new THREE.SphereGeometry(f.r,14,10),handSkin)); cap.position.copy(tip);
+    const nail=add(new THREE.Mesh(new THREE.SphereGeometry(f.r*.78,14,10),nailMat)); nail.scale.set(.5,.95,1.15);
+    const out=tip.clone().setY(0).normalize(); nail.position.copy(tip).addScaledVector(out,f.r*.55); nail.lookAt(nail.position.clone().add(out));
+  }
+  // thumb rests on the front of the ball
+  const tp=[new THREE.Vector3(side*(R+.55),-.55,-.05),new THREE.Vector3(side*(R+.38),-.35,.42),new THREE.Vector3(side*(R*.98),-.2,R*.55+.22),new THREE.Vector3(side*(R*.78),-.08,R*.72+.24)];
+  add(tube(tp,.25,handSkin).m); const tcap=add(new THREE.Mesh(new THREE.SphereGeometry(.25,14,10),handSkin)); tcap.position.copy(tp[3]);
+  const tn=add(new THREE.Mesh(new THREE.SphereGeometry(.2,14,10),nailMat)); tn.scale.set(.95,.5,1.1); tn.position.copy(tp[3]).add(new THREE.Vector3(side*-.05,.02,.16)); tn.rotation.x=-.3;
+  H.thumbDir=tp[3].clone().normalize();
+  // wrist, forearm and a knit sleeve heading off-screen
+  const arm=add(new THREE.Mesh(new THREE.CapsuleGeometry(.5,2.2,8,18),handSkin)); arm.position.set(side*(R+1.25),-1.55,-.6); arm.rotation.z=side*.62;
+  const sleeve=add(new THREE.Mesh(new THREE.CylinderGeometry(.68,.74,1.8,22),sleeveMat)); sleeve.position.set(side*(R+2.45),-3.25,-.6); sleeve.rotation.z=side*.62;
+  const cuff=add(new THREE.Mesh(new THREE.TorusGeometry(.66,.12,10,24),sleeveMat)); cuff.position.set(side*(R+1.95),-2.5,-.6); cuff.rotation.set(Math.PI/2,0,side*.62);
+  handsRoot.add(g); return H;
 }
-HAND.push(makeHand(1),makeHand(-1));
+const HANDS=[buildHand(1),buildHand(-1)];
 let squeeze=0, handsIn=0;
-const _a=new THREE.Vector3(),_b=new THREE.Vector3(),_m=new THREE.Vector3(),_up=new THREE.Vector3(0,1,0);
-function placeSeg(mesh,a,b){ _m.addVectors(a,b).multiplyScalar(.5); mesh.position.copy(_m); const L=a.distanceTo(b); mesh.scale.set(1,Math.max(.2,L/(.1+2*mesh.geometry.parameters.radius)),1); mesh.quaternion.setFromUnitVectors(_up,_b.subVectors(b,a).normalize()); }
-function updateHands(){
-  hands.visible=handsIn>.01; if(!hands.visible) return;
-  const sx=squashG.scale.x, sz=squashG.scale.z, cy=holder.position.y;
-  for(const h of HAND){
-    const s=h.side, out=(1-handsIn)*2.2;
-    const rad=R*sx+.07-squeeze*.16; // hand radius hugging the (squeezed) ball
-    const px=s*(rad+.05+out);
-    h.palm.position.set(px,cy-.02,0); h.palm.rotation.z=s*.12;
-    h.arm.position.set(s*(rad+.42+out),cy-.72,0); h.arm.rotation.z=s*.55;
-    h.sleeve.position.set(s*(rad+.78+out),cy-1.38,0); h.sleeve.rotation.z=s*.55;
-    for(const f of h.fingers){
-      const curl=f.a*(1+squeeze*.12); const y=cy+f.y, ry=Math.sqrt(Math.max(.05,rad*rad-(f.y*f.y)*.6));
-      const pts=[]; for(let k=0;k<=3;k++){ const t=k/3; const ang=curl*t; // sweep around the ball from the side
-        const x=s*Math.cos(ang)*ry*(f.thumb?1:1), z=-Math.sin(ang)*ry*(f.thumb?1:sz);
-        pts.push(new THREE.Vector3(x+s*out, y+(f.thumb? -t*.06 : 0), z)); }
-      for(let k=0;k<3;k++) placeSeg(f.segs[k],pts[k],pts[k+1]);
-      const tip=pts[3]; f.nail.position.copy(tip).multiplyScalar(1.0).add(new THREE.Vector3(0,0,0)); f.nail.position.setLength(tip.length()+.035); f.nail.position.y=tip.y; f.nail.lookAt(tip.x*3,tip.y,tip.z*3);
-    }
+const angDiff=(a,b)=>{ let d=b-a; while(d>Math.PI) d-=2*Math.PI; while(d<-Math.PI) d+=2*Math.PI; return d; };
+function updateHands(dt){
+  handsRoot.visible=handsIn>.01; if(!handsRoot.visible) return;
+  for(const H of HANDS){
+    H.angle+=angDiff(H.angle,H.target)*Math.min(1,dt*7);
+    const rot=H.angle-(H.side>0?0:Math.PI);
+    const dx=Math.cos(H.angle), dy=Math.sin(H.angle);
+    const away=(1-handsIn)*4.5, push=squeeze*.24;
+    H.g.rotation.set(0,0,rot);
+    H.g.position.set(dx*(away-push), holder.position.y+dy*(away-push), 0);
   }
 }
-// dents where the palms and thumbs push (in world space, mapped into the spinning ball)
-const handDents=[0,1,2,3].map(i=>({c:new THREE.Vector3(),dir:new THREE.Vector3(),depth:0,hand:true}));
+// dents where palms and thumbs press, mapped into the spinning ball
+const handDents=[0,1,2,3].map(()=>({c:new THREE.Vector3(),dir:new THREE.Vector3(),depth:0,hand:true}));
+const _w=new THREE.Vector3(), _inv=new THREE.Matrix4();
 function updateHandDents(){
-  const F=currentFill();
-  const spots=[[1,0,0,1],[-1,0,0,1],[Math.cos(.95),0,Math.sin(.95),.7],[-Math.cos(.95),0,Math.sin(.95),.7]];
-  const inv=new THREE.Matrix4().copy(jig.matrixWorld).invert();
-  spots.forEach((sp,i)=>{ const d=handDents[i]; const w=new THREE.Vector3(sp[0]*R,sp[1]+holder.position.y,sp[2]*R);
-    d.c.copy(w).applyMatrix4(inv).setLength(R); d.dir.copy(d.c).normalize().negate(); d.depth=squeeze*F.depth*.75*sp[3]; });
+  const F=currentFill(); _inv.copy(jig.matrixWorld).invert();
+  HANDS.forEach((H,i)=>{
+    const palm=handDents[i*2], th=handDents[i*2+1];
+    _w.set(Math.cos(H.angle)*R,Math.sin(H.angle)*R+holder.position.y,0); palm.c.copy(_w).applyMatrix4(_inv).setLength(R); palm.dir.copy(palm.c).normalize().negate(); palm.depth=squeeze*F.depth*.85;
+    _w.copy(H.thumbDir).applyAxisAngle(new THREE.Vector3(0,0,1),H.angle-(H.side>0?0:Math.PI)).multiplyScalar(R); _w.y+=holder.position.y;
+    th.c.copy(_w).applyMatrix4(_inv).setLength(R); th.dir.copy(th.c).normalize().negate(); th.depth=squeeze*F.depth*.55;
+  });
   dirty=true;
+}
+// squash the ball along the squeeze axis (world space)
+const _sq=new THREE.Matrix4(), _rz=new THREE.Matrix4(), _rzi=new THREE.Matrix4(), _sc=new THREE.Matrix4();
+squashG.matrixAutoUpdate=false;
+function updateSquash(){
+  const a=HANDS[0].angle; _rz.makeRotationZ(a); _rzi.makeRotationZ(-a);
+  _sc.makeScale(1-squash*.2,1+squash*.12,1+squash*.1);
+  squashG.matrix.copy(_rz).multiply(_sc).multiply(_rzi); squashG.matrixWorldNeedsUpdate=true;
 }
 
 /* ---------------- audio ---------------- */
@@ -459,41 +503,55 @@ function sfxSqueeze(){ const ac=audio(); if(!ac) return; const now=ac.currentTim
 }
 function sfxSpoon(){ const ac=audio(); if(!ac) return; for(let i=0;i<5;i++) setTimeout(()=>sfxBloop(1400+Math.random()*800,900,.05,.05),i*60+300); sfxBloop(700,500,.06,.05); }
 
-/* ---------------- interaction ---------------- */
-let yaw=.3,pitch=.15,vYaw=0,vPitch=0,idle=0,drag=null,active=null;
+/* ---------------- interaction ----------------
+   Press near the ball and both hands squeeze along the line through your
+   finger; drag around while holding to knead from any angle. On a phone,
+   two fingers steer the two hands separately. */
+let yaw=.3,pitch=.15,vYaw=0,vPitch=0,idle=0,drag=null;
 const ray=new THREE.Raycaster(), ndc=new THREE.Vector2();
 function hitSkin(e){ const r=canvas.getBoundingClientRect(); ndc.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1); ray.setFromCamera(ndc,camera); return ray.intersectObject(skin,false)[0]||null; }
-function dentFromHit(h){
-  const lp=jig.worldToLocal(h.point.clone()); const c=lp.clone().setLength(R);
-  const view=ray.ray.direction.clone().transformDirection(new THREE.Matrix4().copy(jig.matrixWorld).invert());
-  const dir=c.clone().normalize().negate().multiplyScalar(.6).addScaledVector(view,.4).normalize();
-  return {c,dir,depth:0,held:true};
+const presses=new Map(); // pointerId -> {x,y}
+const _c=new THREE.Vector3();
+function ballScreen(){ const r=canvas.getBoundingClientRect(); _c.set(0,holder.position.y,0).project(camera); const cx=r.left+(_c.x+1)/2*r.width, cy=r.top+(1-_c.y)/2*r.height;
+  _w.set(R,holder.position.y,0).project(camera); const rx=r.left+(_w.x+1)/2*r.width; return {cx,cy,rad:Math.abs(rx-cx)}; }
+function angleAt(x,y){ const b=ballScreen(); const dx=x-b.cx, dy=-(y-b.cy); return Math.hypot(dx,dy)<b.rad*.15 ? null : Math.atan2(dy,dx); }
+function aimHands(){
+  const list=[...presses.values()];
+  if(!list.length) return;
+  if(list.length===1){ const a=angleAt(list[0].x,list[0].y); if(a===null) return;
+    // right-hand takes whichever end of the axis is on the right
+    const a1 = Math.cos(a)>=0 ? a : a+Math.PI; HANDS[0].target=a1; HANDS[1].target=a1+Math.PI; }
+  else { const as=list.slice(0,2).map(p=>angleAt(p.x,p.y)).filter(v=>v!==null); if(as.length<2) return;
+    as.sort((p,q)=>Math.cos(q)-Math.cos(p)); HANDS[0].target=as[0]; HANDS[1].target=as[1]; }
 }
+function holding(){ return presses.size>0; }
 canvas.addEventListener('pointerdown',e=>{
   audio(); canvas.setPointerCapture(e.pointerId); idle=0;
-  const h = S.step===3 ? hitSkin(e) : null;
-  if(h){ active={held:true}; drag={sq:true,x:e.clientX,y:e.clientY}; sfxSqueeze(); hideHint(); }
-  else drag={sq:false,x:e.clientX,y:e.clientY};
+  let onBall=false;
+  if(S.step===3){ const b=ballScreen(); onBall = Math.hypot(e.clientX-b.cx,e.clientY-b.cy) < b.rad*2.2 || !!hitSkin(e); }
+  if(onBall){ const first=!holding(); presses.set(e.pointerId,{x:e.clientX,y:e.clientY}); aimHands(); if(first) sfxSqueeze(); hideHint(); }
+  else drag={x:e.clientX,y:e.clientY,id:e.pointerId};
 });
 canvas.addEventListener('pointermove',e=>{
-  if(!drag) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag.x=e.clientX; drag.y=e.clientY;
-  if(drag.sq){ /* holding: hands keep squeezing */ }
-  else { vYaw=dx*.006; vPitch=dy*.004; yaw+=vYaw; pitch=clamp(pitch+vPitch,-.9,.9); }
+  if(presses.has(e.pointerId)){ const p=presses.get(e.pointerId); const moved=Math.hypot(e.clientX-p.x,e.clientY-p.y); p.x=e.clientX; p.y=e.clientY; aimHands(); if(moved>6 && Math.random()<.08) sfxSqueeze(); return; }
+  if(!drag||drag.id!==e.pointerId) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag.x=e.clientX; drag.y=e.clientY;
+  vYaw=dx*.006; vPitch=dy*.004; yaw+=vYaw; pitch=clamp(pitch+vPitch,-.9,.9);
 });
-const end=()=>{ if(active){ active.held=false; jv+=.6; if(currentFill().id==='slime') setTimeout(()=>sfxBloop(300,700,.08,.1),120); if(currentFill().id==='vaseline') sfxSticky(true); } active=null; drag=null; };
+const end=e=>{ if(presses.delete(e.pointerId) && !holding()){ jv+=.6; if(currentFill().id==='slime') setTimeout(()=>sfxBloop(300,700,.08,.1),120); if(currentFill().id==='vaseline') sfxSticky(true); }
+  if(drag&&drag.id===e.pointerId) drag=null; };
 canvas.addEventListener('pointerup',end); canvas.addEventListener('pointercancel',end);
 
 let jw=0,jv=0,squash=0;
 let coreCool=0;
 function updateDents(dt){
   const F=currentFill(); let deepest=0;
-  const holding=!!(active&&active.held);
-  squeeze += ((holding?1:0)-squeeze)*Math.min(1,dt*(holding?3.2:F.rise*1.2));
+  const held=holding();
+  squeeze += ((held?1:0)-squeeze)*Math.min(1,dt*(held?3.2:F.rise*1.2));
   handsIn += ((S.step===3?1:0)-handsIn)*Math.min(1,dt*3);
   if(S.step===3 || handsIn>.01) updateHandDents();
   deepest=squeeze;
   // once the crispy core has cracked, each squeeze kneads clay and filling together
-  if(S.core && holding && squeeze>.45 && coreCracked() && S.blend<1){
+  if(S.core && held && squeeze>.45 && coreCracked() && S.blend<1){
     const before=S.blend; S.blend=Math.min(1,S.blend+dt*.09*squeeze); updateFillLook(); updateBlendUI();
     for(const [th,msg] of [[.25,'marbling…'],[.6,'almost blended'],[1,'all mixed! ✨']]) if(before<th && S.blend>=th) popText(msg);
   }
@@ -535,7 +593,7 @@ function goStep(n){
   if(n>S.maxStep) return; const sealing = n===3 && S.step!==3; S.step=n;
   $$('.step').forEach(s=>s.classList.toggle('on',+s.dataset.step===n));
   $$('#steps button').forEach((b,i)=>{ b.classList.toggle('on',i===n); b.classList.toggle('done',i<S.maxStep&&i!==n); b.disabled=i>S.maxStep; });
-  showHint(['Drag to spin','Your filling goes around the core','Tap an add-in to drop in a spoonful','Press & hold the ball to squeeze with both hands'][n]);
+  showHint(['Drag to spin','Your filling goes around the core','Tap an add-in to drop in a spoonful','Hold near the ball to squeeze · drag around it to knead'][n]);
   if(n===3){ renderRecipe(); if(sealing){ sfxBloop(300,900,.2,.25); popText('sealed!'); jv+=1.2; } }
   if(n!==3){ dents.length=0; }
   applyState(); updateBlendUI(); requestAnimationFrame(layout);
@@ -622,7 +680,7 @@ function layout(){
   const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); camera.aspect=w/h;
   const introOn=document.body.classList.contains('introOn'); const ph=introOn?h*.42:panelH(); const visH=h-ph-60;
   const vfov=THREE.MathUtils.degToRad(camera.fov);
-  const wide=S.step===3&&!introOn; camDist=Math.max(((wide?3.9:3.3)/2)/Math.tan(vfov/2)*(h/visH),((wide?4.9:3.0)/2)/Math.tan(vfov/2)/camera.aspect,6);
+  const wide=S.step===3&&!introOn; camDist=Math.max(((wide?6.4:3.3)/2)/Math.tan(vfov/2)*(h/visH),((wide?8.2:3.0)/2)/Math.tan(vfov/2)/camera.aspect,6);
   camera.setViewOffset(w,h,0,(ph-60)/2,w,h); camera.updateProjectionMatrix();
 }
 addEventListener('resize',layout); new ResizeObserver(layout).observe($('#panel'));
@@ -632,8 +690,9 @@ function tick(now){
   if(!drag){ vYaw*=.92; vPitch*=.9; yaw+=vYaw; pitch=clamp(pitch+vPitch,-.9,.9); if(idle>2.5 && S.step!==3) yaw+=dt*.3*Math.min(1,idle-2.5); }
   spin.rotation.set(pitch,yaw,0,'XYZ');
   holder.position.y=Math.sin(now/900)*.05;
-  jv+=(-120*jw-8*jv)*dt; jw+=jv*dt*.06; jig.scale.set(1-jw*.5,1+jw,1-jw*.5); squashG.scale.set(1-squash*.14,1+squash*.09,1+squash*.07); updateHands();
+  jv+=(-120*jw-8*jv)*dt; jw+=jv*dt*.06; jig.scale.set(1-jw*.5,1+jw,1-jw*.5); updateSquash(); updateHands(dt);
   camD+=(camDist-camD)*Math.min(1,dt*4); camera.position.set(0,camD*.2,camD*.98); camera.lookAt(0,0,0);
+  glitterUniforms.uTime.value=now/1000; glitterUniforms.uSize.value=75*renderer.getPixelRatio();
   updateDents(dt); updateSplats(dt); updateItems(dt); updateGeometry();
   renderer.render(scene,camera); requestAnimationFrame(tick);
 }
