@@ -117,49 +117,46 @@ const hash=(x,y,z)=>{const s=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return 
 
 /* ---------------- base models (implicit shapes) ----------------
    Each returns signed value (<0 inside). Accent(p,n) returns a hex color or null. */
+const LIGHT = (amt,col='#ffffff')=>({mix:col,amt});
 const BASES = [
-  { id:'berry', name:'Berry', ico:'🍓', color:'#ff8fa3',
-    sdf:(x,y,z)=>{ let d=roundCone(x,y,z,0,-.55,0,.42,0,.18,0,.86);
-      d=Math.min(d, ellip(x,y,z,0,.86,0,.62,.12,.62)); d=Math.min(d,capsule(x,y,z,0,.9,0,.05,1.22,0,.08)); return d;},
-    accent:(x,y,z,nx,ny,nz)=> y>.78 ? '#8fd18a' : (y<.7 && hash(Math.round(x*7),Math.round(y*7),Math.round(z*7))>.9 ? '#fff1a8' : null),
-    face:{eye:[.32,-.02],mouth:-.22,blush:[.52,-.16]} },
-  { id:'bear', name:'Bear', ico:'🐻', color:'#c9a27e',
-    sdf:(x,y,z)=>{ let d=ellip(x,y,z,0,0,0,.92,.82,.8); d=smin(d,sphere(Math.abs(x),y,z,.66,.62,-.05,.3),.12);
-      d=smin(d,ellip(x,y,z,0,-.2,.66,.36,.26,.24),.12); return d;},
-    accent:(x,y,z)=> (z>.55&&y<0&&Math.abs(x)<.42&&y>-.48)?'#fff0dc':null,
-    face:{eye:[.34,.14],mouth:-.27,blush:[.56,-.06]} },
-  { id:'bunny', name:'Bunny', ico:'🐰', color:'#fff3f0',
-    sdf:(x,y,z)=>{ let d=ellip(x,y+.3,z,0,0,0,.9,.76,.78);
-      d=smin(d,capsule(Math.abs(x),y,z,.3,.2,-.05,.42,1.25,-.1,.2),.14); return d;},
-    accent:(x,y,z)=> (y>.45&&z>.1&&Math.abs(Math.abs(x)-.36)<.1)?'#ffc2d1':null,
-    face:{eye:[.32,-.2],mouth:-.42,blush:[.54,-.38]} },
+  { id:'soap', name:'Soap', ico:'🧼', color:'#bfe9e0',
+    sdf:(x,y,z)=>{ const qx=Math.abs(x)-.62,qy=Math.abs(y)-.12,qz=Math.abs(z)-.3; let d=len3(Math.max(qx,0),Math.max(qy,0),Math.max(qz,0))+Math.min(Math.max(qx,qy,qz),0)-.26;
+      // engraved oval on top
+      const e=Math.hypot(x/.5,z/.3); if(y>.2 && e<1 && e>.82) d+= .03; return d; },
+    accent:(x,y,z)=>{ const e=Math.hypot(x/.5,z/.3); return (y>.3 && e<.82) ? LIGHT(.28) : null; },
+    face:{eye:[.3,.02],mouth:-.12,blush:[.5,-.08]} },
+  { id:'butter', name:'Butter', ico:'🧈', color:'#ffe58a',
+    sdf:(x,y,z)=>{ const qx=Math.abs(x)-.98,qy=Math.abs(y)-.22,qz=Math.abs(z)-.22; return len3(Math.max(qx,0),Math.max(qy,0),Math.max(qz,0))+Math.min(Math.max(qx,qy,qz),0)-.1; },
+    accent:(x)=> x>.42 ? '#f4f1ea' : (x>.36 ? '#d9c9a3' : null), // paper wrapper on one end
+    face:{eye:[.22,.05],mouth:-.07,blush:[.38,-.03]} },
+  { id:'paste', name:'Toothpaste', ico:'🪥', color:'#8fdcff', translucent:true,
+    sdf:(x,y,z)=>{ let d=9;
+      if(x>-.78 && x<.95){ const t=(x+.78)/1.73; const ry=lerp(.42,.05,Math.pow(t,1.8)), rz=lerp(.42,.5,t); d=Math.hypot(y/ry,z/rz)-1; d*=Math.min(ry,rz); }
+      else d=Math.max(x-.95,-.78-x);
+      d=Math.min(d, capsule(x,y,z,-1.05,0,0,-.8,0,0,.22));
+      d=Math.min(d, Math.max(Math.abs(x-.98)-.04, Math.abs(y)-.06, Math.abs(z)-.52)); // crimped end
+      return d; },
+    accent:(x,y,z)=> x<-.78 ? '#ffffff' : (x>.88 ? '#e9f7ff' : (Math.abs(y)<.07 && x>-.6 && x<.6 ? LIGHT(.45) : null)),
+    face:{eye:[.2,.12],mouth:-.08,blush:[.34,0]} },
+  { id:'tea', name:'Milk tea', ico:'🧋', color:'#e6c5a0', translucent:true,
+    sdf:(x,y,z)=>{ const t=clamp((y+.8)/1.35,0,1); const rad=lerp(.5,.66,t);
+      let d=Math.max(Math.hypot(x,z)-rad, Math.abs(y+.12)-.68);
+      d=Math.min(d, Math.max(sphere(x,y,z,0,.42,0,.7), .5-y));
+      d=Math.min(d, capsule(x,y,z,.12,.6,.05,.34,1.45,.12,.07)); return d; },
+    accent:(x,y,z)=> (y>1.0 || (y>.6 && Math.hypot(x-.2,z-.08)<.11)) ? '#ff8fb1' : (y>.53 ? '#fbf7f2' : ((y<-.3 && hash(Math.round(x*6),Math.round(y*6),Math.round(z*6))>.55) ? '#4a2c1c' : null)),
+    face:{eye:[.22,.05],mouth:-.12,blush:[.38,-.06]} },
   { id:'kitty', name:'Kitty', ico:'🐱', color:'#ffd9a8',
     sdf:(x,y,z)=>{ let d=ellip(x,y,z,0,-.08,0,1,.8,.8);
       d=smin(d,roundCone(Math.abs(x),y,z,.5,.45,0,.3,.78,1.02,0,.06),.1); return d;},
     accent:(x,y,z)=> (y>.62 && z>.04 && Math.abs(Math.abs(x)-.66)<.12)?'#ffb7c8':null,
     face:{eye:[.34,.02],mouth:-.2,blush:[.58,-.14]} },
-  { id:'heart', name:'Heart', ico:'💗', color:'#ff9ec4',
-    sdf:(x,y,z)=>{ const X=x*1.05,Y=(z)*1.9,Z=y*1.05+.08; const a=X*X+2.25*Y*Y+Z*Z-1; return a*a*a-X*X*Z*Z*Z-.1125*Y*Y*Z*Z*Z;},
-    accent:()=>null, face:{eye:[.3,.12],mouth:-.08,blush:[.5,0]} },
-  { id:'star', name:'Star', ico:'⭐', color:'#ffe27a',
-    sdf:(x,y,z)=>{ const th=Math.atan2(x,y); const R=.55+.5*Math.pow(Math.abs(Math.cos(2.5*th)),3); const rho=Math.hypot(x,y);
-      return Math.pow(rho/R,2)+Math.pow(z/(.46*(1-.35*rho/R)+.08),2)-1;},
-    accent:()=>null, face:{eye:[.2,.04],mouth:-.14,blush:[.34,-.06]} },
-  { id:'cloud', name:'Cloud', ico:'☁️', color:'#cfe6ff',
-    sdf:(x,y,z)=>{ let d=ellip(x,y,z,0,-.2,0,1.05,.42,.55); d=smin(d,sphere(x,y,z,-.42,.06,0,.46),.15);
-      d=smin(d,sphere(x,y,z,.18,.22,0,.56),.15); d=smin(d,sphere(x,y,z,.7,-.02,0,.38),.15); return d;},
-    accent:()=>null, face:{eye:[.22,-.02],mouth:-.16,blush:[.42,-.12]} },
-  { id:'toast', name:'Toast', ico:'🍞', color:'#f6deb0',
-    sdf:(x,y,z)=>{ const qx=Math.abs(x)-.7,qy=Math.abs(y+.15)-.58,qz=Math.abs(z)-.24; const r=.12;
-      let d=len3(Math.max(qx,0),Math.max(qy,0),Math.max(qz,0))+Math.min(Math.max(qx,qy,qz),0)-r;
-      d=smin(d,ellip(Math.abs(x),y,z,.42,.48,0,.46,.36,.36),.08); return d;},
-    accent:(x,y,z,nx,ny,nz)=> Math.abs(nz)<.62?'#c8874f':null,
-    face:{eye:[.26,.0],mouth:-.18,blush:[.46,-.12]} },
-  { id:'peach', name:'Peach', ico:'🍑', color:'#ffb59a',
-    sdf:(x,y,z)=>{ const r=len3(x,y*.95,z); const groove=.1*Math.exp(-Math.pow(x/.13,2))*clamp(z+.3,0,1); let d=r-(.9-groove+.12*clamp(y-.3,0,1));
-      d=Math.min(d,ellip(x,y,z,.28,.98,-.05,.3,.08,.16)); return d;},
-    accent:(x,y,z)=> y>.88?'#9fd88f':null,
-    face:{eye:[.34,0],mouth:-.2,blush:[.55,-.14]} },
+  { id:'cheese', name:'Cheese', ico:'🧀', color:'#ffd45c',
+    sdf:(x,y,z)=>{ // wedge: right triangle side profile extruded
+      const nx=.6,ny=.8; let d=Math.max(-x-.85, -y-.5, (x*nx+y*ny)-.42, Math.abs(z)-.55) - .08;
+      for(const h of [[-.55,.25,.62,.16],[.3,-.25,.62,.13],[-.2,-.3,-.62,.15],[-.55,-.1,-.62,.12],[.55,-.62,.15,.14]])
+        d=Math.max(d,-sphere(x,y,z,h[0],h[1],h[2],h[3]));
+      return d; },
+    accent:()=>null, face:{eye:[.2,-.12],mouth:-.3,blush:[.36,-.24]} },
 ];
 
 const POLY = [4, 7, 11];
@@ -364,10 +361,10 @@ function buildFace(){
 const tmpC = new THREE.Color(), tmpC2=new THREE.Color();
 const FILLS = [
   { id:'clay', name:'Clay', ico:'🎨', sound:'clay' },
-  { id:'vaseline', name:'Vaseline', ico:'🫙', sound:'squelch', maxDepth:.42, rise:.9, roughness:.12, sheen:0, bump:.02, clearcoat:.9, tint:'#fffdf6', tintAmt:.12, softness:1, finish:'glossy goo', weight:'gooey', crackMul:.8 },
+  { id:'vaseline', name:'Vaseline', ico:'🫙', sound:'sticky', maxDepth:.42, rise:.9, roughness:.12, sheen:0, bump:.02, clearcoat:.9, tint:'#fffdf6', tintAmt:.12, softness:1, finish:'glossy goo', weight:'gooey', crackMul:.8 },
   { id:'flour', name:'Liquid flour', ico:'🌾', sound:'puff', maxDepth:.38, rise:.42, roughness:.95, sheen:.35, bump:.28, clearcoat:0, tint:'#f8efe1', tintAmt:.22, softness:.95, finish:'powdery dough', weight:'doughy', crackMul:1 },
-  { id:'coconut', name:'Slow-rise coconut oil', ico:'🥥', sound:'cream', maxDepth:.32, rise:.24, roughness:.32, sheen:.2, bump:.04, clearcoat:.35, tint:'#fffaf0', tintAmt:.16, softness:.85, finish:'buttery smooth', weight:'creamy', crackMul:1 },
-  { id:'blocks', name:'Blocks (loud!)', ico:'🧱', sound:'clack', maxDepth:.07, rise:7, roughness:.5, sheen:.1, bump:.7, clearcoat:.2, tint:'#ffffff', tintAmt:0, softness:.1, finish:'lumpy & bumpy', weight:'chunky', crackMul:1.8 },
+  { id:'coconut', name:'Slow-rise coconut oil', ico:'🥥', sound:'sticky', maxDepth:.32, rise:.24, roughness:.32, sheen:.2, bump:.04, clearcoat:.35, tint:'#fffaf0', tintAmt:.16, softness:.85, finish:'buttery smooth', weight:'creamy', crackMul:1 },
+  { id:'blocks', name:'Blocks', ico:'🧱', sound:'clack', maxDepth:.07, rise:7, roughness:.5, sheen:.1, bump:.7, clearcoat:.2, tint:'#ffffff', tintAmt:0, softness:.1, finish:'lumpy & bumpy', weight:'chunky', crackMul:1.8 },
 ];
 function clayParams(){
   const F = FILLS[S.fill];
@@ -386,12 +383,12 @@ function clayParams(){
 }
 function applyClay(){
   const cp = clayParams(); const base = BASES[S.base];
-  clayMat.roughness = cp.roughness; clayMat.sheen = cp.sheen; clayMat.bumpScale = cp.bump; clayMat.clearcoat = cp.clearcoat; clayMat.clearcoatRoughness=.15;
+  clayMat.transparent = !!base.translucent; clayMat.opacity = base.translucent?.62:1; clayMat.depthWrite = true; clayMat.roughness = base.translucent?Math.min(cp.roughness,.3):cp.roughness; clayMat.sheen = cp.sheen; clayMat.bumpScale = cp.bump; clayMat.clearcoat = cp.clearcoat; clayMat.clearcoatRoughness=.15;
   const main = new THREE.Color(S.color || base.color);
   const paperTint = new THREE.Color(cp.tint); const tintAmt = cp.tintAmt ?? cp.paper*.32;
   const col = M.clay.geometry.attributes.color.array;
   for(let f=0;f<M.nF;f++){
-    tmpC.set(M.faceAccent[f] || main);
+    const ac=M.faceAccent[f]; if(ac && typeof ac==='object'){ tmpC.copy(main).lerp(tmpC2.set(ac.mix),ac.amt); } else tmpC.set(ac || main);
     tmpC.lerp(paperTint, tintAmt);
     // subtle per-face tone variation (stronger for grainy paper clay)
     const v = 1 + (M.jit[f]-.5)*(.03+.07*cp.paper);
@@ -406,7 +403,7 @@ function updateTraits(){
   $$('#fills .fill').forEach((el,i)=>el.classList.toggle('on',i===S.fill));
   if(cp.fill.id!=='clay'){ const F=cp.fill; const lv=(v)=>'●'.repeat(Math.round(v*4)+1).padEnd(5,'○');
     const rise = F.rise<.5?'super slow':F.rise<1.3?'slow & oozy':F.rise<3?'bouncy':'instant';
-    $('#traits').innerHTML = `<span class="chip">Softness <b>${lv(F.softness)}</b></span><span class="chip">Rise <b>${rise}</b></span><span class="chip">Feel <b>${F.finish}</b></span><span class="chip">Sound <b>${{squelch:'squelchy',puff:'soft puff',cream:'creaky-soft',clack:'LOUD clacks'}[F.sound]}</b></span>`; return; }
+    $('#traits').innerHTML = `<span class="chip">Softness <b>${lv(F.softness)}</b></span><span class="chip">Rise <b>${rise}</b></span><span class="chip">Feel <b>${F.finish}</b></span><span class="chip">Sound <b>${{sticky:'sticky & tacky',puff:'soft puff',clack:'clacky'}[F.sound]}</b></span>`; return; }
   $('#pctUL').textContent = (100-S.ratio)+'%'; $('#pctPC').textContent = S.ratio+'%';
   $('#blobUL').style.transform=`scale(${.8+.4*(1-p)})`; $('#blobPC').style.transform=`scale(${.8+.4*p})`;
   const lvl = (v)=>'●'.repeat(Math.round(v*4)+1).padEnd(5,'○');
@@ -534,28 +531,33 @@ function sfxSquish(){
   const ac=audio(); if(!ac) return; const now=ac.currentTime;
   const kind = FILLS[S.fill].sound;
   if(kind==='clack'){ // loud rattling blocks
-    for(let i=0;i<7+Math.floor(Math.random()*5);i++){ const t=now+i*(.012+Math.random()*.028);
+    for(let i=0;i<4+Math.floor(Math.random()*3);i++){ const t=now+i*(.015+Math.random()*.03);
       const o=ac.createOscillator(); o.type=Math.random()<.5?'square':'triangle'; o.frequency.value=900+Math.random()*2200;
-      const g=ac.createGain(); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.32,t+.002); g.gain.exponentialRampToValueAtTime(.001,t+.035);
+      const g=ac.createGain(); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.09,t+.002); g.gain.exponentialRampToValueAtTime(.001,t+.035);
       const bp=ac.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=1800+Math.random()*1500; bp.Q.value=3;
       o.connect(bp).connect(g).connect(ac.destination); o.start(t); o.stop(t+.05); }
-    const nb=noiseBuf(.08,(t)=>(Math.random()*2-1)*Math.exp(-t*60)); const src=ac.createBufferSource(); src.buffer=nb; const g=ac.createGain(); g.gain.value=.5; src.connect(g).connect(ac.destination); src.start();
-    if(navigator.vibrate) navigator.vibrate([6,10,6,10,6]); return; }
-  if(kind==='squelch'){
-    const buf=noiseBuf(.45,(t)=>(Math.random()*2-1)*Math.sin(Math.PI*t/.45));
-    const src=ac.createBufferSource(); src.buffer=buf; const bp=ac.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=7;
-    bp.frequency.setValueAtTime(350,now); bp.frequency.exponentialRampToValueAtTime(1300,now+.15); bp.frequency.exponentialRampToValueAtTime(280,now+.42);
-    const g=ac.createGain(); g.gain.value=.9; src.connect(bp).connect(g).connect(ac.destination); src.start(); return; }
-  if(kind==='puff' || kind==='cream'){
-    const d=kind==='puff'?.4:.6; const buf=noiseBuf(d,(t)=>(Math.random()*2-1)*Math.sin(Math.PI*t/d));
-    const src=ac.createBufferSource(); src.buffer=buf; const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.setValueAtTime(kind==='puff'?500:700,now); lp.frequency.exponentialRampToValueAtTime(150,now+d);
-    const g=ac.createGain(); g.gain.value=kind==='puff'?.35:.25; src.connect(lp).connect(g).connect(ac.destination); src.start();
-    if(kind==='cream'){ const o=ac.createOscillator(); o.type='sawtooth'; o.frequency.setValueAtTime(70,now); o.frequency.linearRampToValueAtTime(55,now+.3); const og=ac.createGain(); og.gain.setValueAtTime(.025,now); og.gain.exponentialRampToValueAtTime(.001,now+.35); const lp2=ac.createBiquadFilter(); lp2.type='lowpass'; lp2.frequency.value=400; o.connect(lp2).connect(og).connect(ac.destination); o.start(); o.stop(now+.4); }
-    return; }
+    const nb=noiseBuf(.08,(t)=>(Math.random()*2-1)*Math.exp(-t*60)); const src=ac.createBufferSource(); src.buffer=nb; const lpn=ac.createBiquadFilter(); lpn.type='lowpass'; lpn.frequency.value=2500; const g=ac.createGain(); g.gain.value=.12; src.connect(lpn).connect(g).connect(ac.destination); src.start();
+    if(navigator.vibrate) navigator.vibrate([6,10,6]); return; }
+  if(kind==='sticky'){ sfxSticky(.6); return; }
+  if(kind==='puff'){
+    const d=.4; const buf=noiseBuf(d,(t)=>(Math.random()*2-1)*Math.sin(Math.PI*t/d));
+    const src=ac.createBufferSource(); src.buffer=buf; const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.setValueAtTime(500,now); lp.frequency.exponentialRampToValueAtTime(150,now+d);
+    const g=ac.createGain(); g.gain.value=.35; src.connect(lp).connect(g).connect(ac.destination); src.start(); return; }
   const buf=noiseBuf(.35,(t)=> (Math.random()*2-1)*Math.sin(Math.PI*t/.35));
   const src=ac.createBufferSource(); src.buffer=buf;
   const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.setValueAtTime(900,now); lp.frequency.exponentialRampToValueAtTime(220,now+.35);
   const g=ac.createGain(); g.gain.value=.22; src.connect(lp).connect(g).connect(ac.destination); src.start();
+}
+function sfxSticky(amt=.6, peel=false){
+  const ac=audio(); if(!ac) return; const now=ac.currentTime;
+  const d = peel ? .32 : .5;
+  // sparse soft "tack" micro-pops over a faint wet bed = sticky, gluey texture
+  const buf=noiseBuf(d,(t)=>{ const env=Math.sin(Math.PI*t/d); const tack = Math.random()<(peel?.006:.0035) ? (Math.random()*2-1) : 0; return (tack*1.0 + (Math.random()*2-1)*.06)*env; });
+  const src=ac.createBufferSource(); src.buffer=buf; src.playbackRate.value=.7+Math.random()*.2;
+  const bp=ac.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=1.6;
+  bp.frequency.setValueAtTime(peel?700:450,now); bp.frequency.linearRampToValueAtTime(peel?1400:800,now+d);
+  const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=1800;
+  const g=ac.createGain(); g.gain.value=.16*(.5+amt); src.connect(bp).connect(lp).connect(g).connect(ac.destination); src.start();
 }
 function sfxBloop(f0=420,f1=140,vol=.25,d=.22){
   const ac=audio(); if(!ac) return; const now=ac.currentTime;
@@ -619,7 +621,7 @@ canvas.addEventListener('pointermove', e=>{
     if(h.c.distanceTo(activeDent.c)>.16){ activeDent.held=false; activeDent={c:h.c,dir:h.dir,depth:activeDent.depth*.6,target:1,held:true,cracked:0}; M.dents.push(activeDent); if(FILLS[S.fill].sound==='clack'||Math.random()<.3) sfxSquish(); if(M.dents.length>8) M.dents.shift(); }
   } else { vYaw = dx*.006; vPitch = dy*.004; yaw+=vYaw; pitch=clamp(pitch+vPitch,-.9,.9); }
 });
-const endDrag=e=>{ if(!drag) return; if(activeDent){ activeDent.held=false; jiggle(.05); } activeDent=null; drag=null; canvas.style.cursor=''; };
+const endDrag=e=>{ if(!drag) return; if(activeDent){ activeDent.held=false; jiggle(.05); if(FILLS[S.fill].sound==='sticky') sfxSticky(.5,true); } activeDent=null; drag=null; canvas.style.cursor=''; };
 canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
 
 /* jiggle spring */
