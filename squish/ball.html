@@ -24,6 +24,7 @@
   .acc button .dots i{width:6px;height:6px;border-radius:50%;background:rgba(59,42,51,.12)}
   .acc button .dots i.on{background:var(--pink)}
   .acc button.max{opacity:.5}
+  #glitSw{gap:6px;flex-wrap:nowrap} #glitSw .sw{width:28px;height:28px;flex:0 0 28px}
   .cap{display:flex;align-items:center;gap:8px;margin:2px 0 2px}
   .cap .bar{flex:1;height:10px;border-radius:99px;background:rgba(59,42,51,.08);overflow:hidden}
   .cap .bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#9fd8ff,#c8a8ff,#ff9ec4);transition:width .35s}
@@ -81,6 +82,7 @@
     <div class="eyebrow">Step 3 · Add-ins</div>
     <h2>One spoon at a time 🥄</h2>
     <div class="scroll2"><div class="acc" id="acc"></div></div>
+    <div class="row" id="glitRow" style="margin-bottom:6px"><span class="lbl">Glitter</span><div class="swrow" id="glitSw" style="margin:0"></div></div>
     <div class="cap"><span class="lbl">Fullness</span><div class="bar" id="capBar"><i></i></div><small id="capTxt">0%</small></div>
     <div class="two">
       <button class="next alt" id="undo">Undo scoop</button>
@@ -177,10 +179,13 @@ const ACC = [
   {id:'conch',   name:'Conches', e:'<svg viewBox="2 1 20 22" width="26" height="26" style="display:block;margin:-2px auto -2px" aria-hidden="true"><path d="M12 1.6 L9.4 6.2 L6.6 9.6 Q4.6 12.6 7.4 16 L11 21.6 Q12 22.9 12.8 21.5 L16.2 15.6 Q19.6 12 17.2 9.4 L14.6 6.2 Z" fill="#ffc4d8" stroke="#e57aa3" stroke-width="1.1" stroke-linejoin="round"/><path d="M10.3 4.9 L13.7 4.4 M8.8 7.6 L15.6 6.9 M6.9 10.4 L17.3 9.7" stroke="#e57aa3" stroke-width="1" fill="none" stroke-linecap="round"/><circle cx="7" cy="10.3" r="1" fill="#e57aa3"/><circle cx="17.2" cy="9.7" r="1" fill="#e57aa3"/><path d="M13 11.4 Q16.4 12.6 14.4 16.4 Q13 18.8 12.2 20.4 Q11.4 15.4 13 11.4 Z" fill="#fff3f7" stroke="#e57aa3" stroke-width=".8" stroke-linejoin="round"/></svg>', cost:11, n:3},
   {id:'ice',     name:'Ice blocks', e:'🧊', cost:12, n:4},
   {id:'fruit',   name:'Fruit slices', e:'🍋', cost:11, n:3},
+  {id:'apple',   name:'Apple slices', e:'🍎', cost:11, n:3},
+  {id:'tree',    name:'Xmas trees', e:'🎄', cost:12, n:2},
+  {id:'santa',   name:'Santas', e:'🎅', cost:12, n:2},
 ];
 const MAX_SCOOPS = 3, CAPACITY = 100;
 
-const S = { burst:false, pressure:0, blend:0, step:0, maxStep:0, core:true, mixin:'pop', coreColor:'#ffb3c6', fill:2, fillColor:null, clarity:null, shimmer:'none', shimColor:'holo', skin:0, scoops:[], popped:false };
+const S = { burst:false, pressure:0, blend:0, step:0, maxStep:0, core:true, mixin:'pop', coreColor:'#ffb3c6', fill:2, fillColor:null, clarity:null, shimmer:'none', shimColor:'holo', glitCol:'mix', skin:0, scoops:[], popped:false };
 
 /* ---------------- renderer ---------------- */
 const canvas=$('#c');
@@ -362,6 +367,41 @@ function makeItem(kind){
         for(const [d,L] of [[.055,.05],[.095,.034]]) for(const sgn of [-1,1]){ const b=a+sgn*Math.PI/3; bar(L,.014,ca*d+Math.cos(b)*L/2,sa*d+Math.sin(b)*L/2,b); }
         const tip=new THREE.Mesh(new THREE.CylinderGeometry(.013,.013,.014,6),m); tip.rotation.x=Math.PI/2; tip.position.set(ca*.14,sa*.14,0); grp.add(tip); }
       return grp; }
+    case 'apple': { // apple cross-section: red peel rim, cream flesh, star core with seeds, little stem
+      const outline=(k)=>{ const sh=new THREE.Shape(); for(let i=0;i<=64;i++){ const a=i/64*Math.PI*2; const r=(.115+.012*Math.cos(2*a)-.03*Math.pow(Math.max(0,Math.sin(a)),12))*k; const x=Math.cos(a)*r*1.05, y=Math.sin(a)*r-(Math.sin(a)<0?.012*k*Math.pow(-Math.sin(a),2):0); i?sh.lineTo(x,y):sh.moveTo(x,y); } return sh; };
+      const grp=new THREE.Group(); const peel=pick(['#e8283f','#ff4d5e','#8fd14f','#ffc93c']);
+      const pg=new THREE.ExtrudeGeometry(outline(1),{depth:.022,bevelEnabled:true,bevelSize:.004,bevelThickness:.004,bevelSegments:1}); pg.translate(0,0,-.013); grp.add(new THREE.Mesh(pg,glow(physMat(peel,{roughness:.15}),.25)));
+      const fg=new THREE.ExtrudeGeometry(outline(.9),{depth:.026,bevelEnabled:false}); fg.translate(0,0,-.013); grp.add(new THREE.Mesh(fg,glow(physMat('#fff4d6',{roughness:.35,sheen:.5,sheenColor:new THREE.Color('#ffffff')}),.2)));
+      const core=new THREE.Shape(); for(let i=0;i<=10;i++){ const a=i/10*Math.PI*2+Math.PI/2, r=i%2? .016:.036; const x=Math.cos(a)*r,y=Math.sin(a)*r; i?core.lineTo(x,y):core.moveTo(x,y); }
+      const cg=new THREE.ExtrudeGeometry(core,{depth:.028,bevelEnabled:false}); cg.translate(0,0,-.013); grp.add(new THREE.Mesh(cg,physMat('#f3e2b0',{roughness:.4})));
+      const seedM=physMat('#4a2a1a',{roughness:.2});
+      for(let i=0;i<5;i++){ const a=i/5*Math.PI*2+Math.PI/2; const sd=new THREE.Mesh(new THREE.SphereGeometry(.009,8,6),seedM); sd.scale.set(.75,1.35,.6); sd.position.set(Math.cos(a)*.022,Math.sin(a)*.022,.016); sd.rotation.z=a-Math.PI/2; grp.add(sd); }
+      const st=new THREE.Mesh(new THREE.CylinderGeometry(.005,.006,.04,6),physMat('#7a4a2a',{roughness:.5})); st.position.set(.006,.115,0); st.rotation.z=-.25; grp.add(st);
+      return grp; }
+    case 'tree': { // christmas tree: three tiers, gold star, baubles and a little trunk
+      const grp=new THREE.Group(); const gm=glow(physMat(pick(['#2fae5a','#1f9e6e','#45c46a']),{roughness:.35,sheen:.6,sheenColor:new THREE.Color('#bff5c9')}),.2);
+      [[.085,.085,-.03],[.07,.075,.025],[.05,.065,.075]].forEach(([r,h,y])=>{ const c=new THREE.Mesh(new THREE.ConeGeometry(r,h,16),gm); c.position.y=y; c.scale.z=.6; grp.add(c); });
+      const tr=new THREE.Mesh(new THREE.CylinderGeometry(.018,.02,.04,8),physMat('#9a6440',{roughness:.6})); tr.position.y=-.088; grp.add(tr);
+      const star=new THREE.Shape(); for(let i=0;i<=10;i++){ const a=i/10*Math.PI*2+Math.PI/2, r=i%2? .013:.03; const x=Math.cos(a)*r,y=Math.sin(a)*r; i?star.lineTo(x,y):star.moveTo(x,y); }
+      const sg=new THREE.ExtrudeGeometry(star,{depth:.01,bevelEnabled:true,bevelSize:.003,bevelThickness:.003,bevelSegments:1}); sg.center();
+      const sm=new THREE.Mesh(sg,glow(physMat('#ffd23f',{metalness:.5,roughness:.15}),.5)); sm.position.y=.122; grp.add(sm);
+      const bc=['#ff4d5e','#ffd23f','#ff8fc1','#7fd6ff','#ffffff'];
+      [[-.045,-.045],[.04,-.035],[0,-.01],[-.03,.03],[.028,.04],[.0,.085]].forEach(([x,y],i)=>{ const b=new THREE.Mesh(new THREE.SphereGeometry(.0105,10,8),glow(physMat(bc[i%bc.length],{metalness:.3,roughness:.1}),.4)); const rr=.085-(y+.07)*.45; b.position.set(x,y,Math.max(.012,Math.sqrt(Math.max(0,rr*rr-x*x))*.6)); grp.add(b); });
+      return grp; }
+    case 'santa': { // chibi santa: red suit, belt, round face, fluffy beard, floppy hat
+      const grp=new THREE.Group(); const red=glow(physMat('#e8283f',{roughness:.3,sheen:.6,sheenColor:new THREE.Color('#ffb3b3')}),.22), fur=glow(physMat('#ffffff',{roughness:.6,sheen:1,sheenColor:new THREE.Color('#ffffff')}),.25), skinM=glow(physMat('#ffd2bd',{roughness:.45}),.2), blk=physMat('#2b1d22',{roughness:.2});
+      const body=new THREE.Mesh(new THREE.SphereGeometry(.07,18,14),red); body.scale.set(1,.95,.8); body.position.y=-.055; grp.add(body);
+      const belt=new THREE.Mesh(new THREE.TorusGeometry(.064,.009,8,24),blk); belt.rotation.x=Math.PI/2; belt.scale.set(1,.8,1); belt.position.y=-.05; grp.add(belt);
+      const buckle=new THREE.Mesh(new THREE.BoxGeometry(.022,.018,.006),glow(physMat('#ffd23f',{metalness:.6,roughness:.2}),.4)); buckle.position.set(0,-.05,.054); grp.add(buckle);
+      const head=new THREE.Mesh(new THREE.SphereGeometry(.05,18,14),skinM); head.position.y=.035; grp.add(head);
+      const beard=new THREE.Mesh(new THREE.SphereGeometry(.05,16,12),fur); beard.scale.set(1.05,.8,.55); beard.position.set(0,.008,.028); grp.add(beard);
+      for(const sx of [-1,1]){ const e=new THREE.Mesh(new THREE.SphereGeometry(.0065,8,6),blk); e.position.set(sx*.017,.048,.046); grp.add(e);
+        const ck=new THREE.Mesh(new THREE.SphereGeometry(.009,8,6),glow(physMat('#ff9aa8',{roughness:.5}),.3)); ck.scale.z=.4; ck.position.set(sx*.03,.034,.044); grp.add(ck); }
+      const nose=new THREE.Mesh(new THREE.SphereGeometry(.009,8,6),glow(physMat('#ff8a8a',{roughness:.4}),.3)); nose.position.set(0,.036,.052); grp.add(nose);
+      const brim=new THREE.Mesh(new THREE.TorusGeometry(.046,.012,8,24),fur); brim.rotation.x=Math.PI/2; brim.position.y=.07; grp.add(brim);
+      const hat=new THREE.Mesh(new THREE.ConeGeometry(.044,.085,16),red); hat.position.set(.01,.11,0); hat.rotation.z=-.35; grp.add(hat);
+      const pom=new THREE.Mesh(new THREE.SphereGeometry(.015,10,8),fur); pom.position.set(.038,.146,0); grp.add(pom);
+      return grp; }
     case 'fruit': { // dried citrus wheel: rind, pith ring and juicy segments
       const [rind,flesh]=pick([['#ffb21f','#ffd65c'],['#ff7a2e','#ffb066'],['#8ad94a','#c8f08a'],['#ff4f6e','#ff9aa8']]); const grp=new THREE.Group(); const R0=.12;
       const rm=glow(physMat(rind,{roughness:.3}),.25); const disc=new THREE.Mesh(new THREE.CylinderGeometry(R0,R0,.026,40),rm); disc.rotation.x=Math.PI/2; grp.add(disc);
@@ -398,12 +438,24 @@ const fgPts=new THREE.Points(fgGeo,fgMat); fgPts.renderOrder=9; fgPts.visible=fa
 const FLAKE_GEO=new THREE.CircleGeometry(1,6);
 const FLAKE_MAT=new THREE.MeshPhysicalMaterial({color:0xffffff,metalness:.45,roughness:.12,iridescence:1,iridescenceIOR:1.8,iridescenceThicknessRange:[200,700],side:THREE.DoubleSide,emissive:0xffffff,emissiveIntensity:.18,envMapIntensity:2.2});
 const FLAKE_COLS=['#ff8fc1','#c9a8ff','#8fdcff','#ffe08a','#ffffff','#9ff0cf','#ffb38a'];
+// glitter add-in colours (picked before scooping; each scoop keeps its own)
+const GLITTER_COLS=[
+  {id:'mix',   name:'Rainbow', cols:FLAKE_COLS, css:'conic-gradient(#ff8fc1,#ffe08a,#9ff0cf,#8fdcff,#c9a8ff,#ff8fc1)'},
+  {id:'silver',name:'Silver',  cols:['#f4f7fb','#dfe6ef','#ffffff']},
+  {id:'gold',  name:'Gold',    cols:['#ffd36e','#ffe8a3','#f5c04a']},
+  {id:'pink',  name:'Pink',    cols:['#ff8fc1','#ffc2dc','#ff6fa8']},
+  {id:'red',   name:'Red',     cols:['#ff3b4f','#ff7a7a','#e8283f']},
+  {id:'green', name:'Green',   cols:['#3ecf7a','#9ff0cf','#22b85f']},
+  {id:'blue',  name:'Blue',    cols:['#5fb8ff','#bfe5ff','#3a8dff']},
+  {id:'lilac', name:'Lilac',   cols:['#b49bff','#dcd0ff','#9a7bff']},
+];
+function glitterCols(){ return (GLITTER_COLS.find(g=>g.id===S.glitCol)||GLITTER_COLS[0]).cols; }
 // items pressed against the inside of the skin, facing out (like the snowflakes and penguins in real balls)
 const _lm=new THREE.Matrix4(), _o=new THREE.Vector3(), _up=new THREE.Vector3(0,1,0);
 function faceOut(p0,roll=0){ _lm.lookAt(p0,_o,_up); const q=new THREE.Quaternion().setFromRotationMatrix(_lm); if(roll) q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),roll)); return q; }
 const SURFACE_R=R*.965;
-const ITEM_SCALE={fruit:1.6, snow:2.1, shell:1.9, gear:1.8, conch:1.6, gummy:1.7, pearl:1.25, tube:1.3, ice:1.4};
-const SURFACE_P={fruit:.7, snow:.65, shell:.6, gear:.6, gummy:.5, conch:.3, pearl:.25, tube:.25, ice:.2};
+const ITEM_SCALE={apple:1.6, tree:1.55, santa:1.55, fruit:1.6, snow:2.1, shell:1.9, gear:1.8, conch:1.6, gummy:1.7, pearl:1.25, tube:1.3, ice:1.4};
+const SURFACE_P={apple:.7, tree:.55, santa:.55, fruit:.7, snow:.65, shell:.6, gear:.6, gummy:.5, conch:.3, pearl:.25, tube:.25, ice:.2};
 function randomSpot(minR){
   for(let tries=0;tries<30;tries++){
     const v=new THREE.Vector3().randomDirection().multiplyScalar(rnd(minR,FR*.86));
@@ -420,16 +472,16 @@ function addScoop(kind){
   const A=ACC.find(a=>a.id===kind); const scoopId=S.scoops.length; S.scoops.push(kind);
   const minR=(S.core?CORE_R+.12:.1);
   if(kind==='glitter'){
-    const mesh=new THREE.InstancedMesh(FLAKE_GEO,FLAKE_MAT,A.n); const p0=[], q=[], sc=[];
+    const mesh=new THREE.InstancedMesh(FLAKE_GEO,FLAKE_MAT,A.n); const p0=[], q=[], sc=[]; const gc=glitterCols();
     for(let i=0;i<A.n;i++){ const surf=Math.random()<.35; const v=surf? new THREE.Vector3().randomDirection().multiplyScalar(SURFACE_R) : new THREE.Vector3().randomDirection().multiplyScalar(Math.cbrt(rnd(.03,1))*FR*.93);
       p0.push(v); q.push(surf? faceOut(v,rnd(0,6.3)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(-.5,.5),rnd(-.5,.5),0))) : new THREE.Quaternion().random()); sc.push(rnd(.018,.034));
-      mesh.setColorAt(i,new THREE.Color(pick(FLAKE_COLS))); }
+      mesh.setColorAt(i,new THREE.Color(pick(gc))); }
     mesh.instanceColor.needsUpdate=true; mesh.renderOrder=9; accGroup.add(mesh); glitterPts.push({mesh,p0,q,sc,scoop:scoopId,born:performance.now()});
   } else {
     for(let i=0;i<A.n;i++){
       const obj=makeItem(kind); obj.scale.setScalar(ITEM_SCALE[kind]||1.35); const surf=Math.random()<(SURFACE_P[kind]||0);
       const p0=surf? surfaceSpot() : randomSpot(minR);
-      if(surf) obj.quaternion.copy(faceOut(p0, kind==='gummy'? rnd(-.35,.35) : rnd(0,6.3))); else obj.quaternion.random();
+      if(surf) obj.quaternion.copy(faceOut(p0, (kind==='gummy'||kind==='tree'||kind==='santa')? rnd(-.35,.35) : rnd(0,6.3))); else obj.quaternion.random();
       // how far the item reaches from its centre: keeps it inside the skin at rest and while squeezed
       obj.updateMatrixWorld(true); const rad=new THREE.Box3().setFromObject(obj).getBoundingSphere(new THREE.Sphere()).radius;
       if(!surf) p0.setLength(Math.min(p0.length(), R*.96-rad));
@@ -845,6 +897,8 @@ $$('#fills .fill').forEach(el=>el.addEventListener('click',()=>{ S.fill=+el.data
 function renderAcc(){
   $('#acc').innerHTML=ACC.map(a=>{ const n=scoopsOf(a.id); return `<button data-k="${a.id}" class="${n>=MAX_SCOOPS?'max':''}"><span class="e">${a.e}</span>${a.name}<span class="dots">${[0,1,2].map(i=>`<i class="${i<n?'on':''}"></i>`).join('')}</span></button>`; }).join('');
   $$('#acc button').forEach(b=>b.addEventListener('click',()=>tryScoop(b.dataset.k,b)));
+  $('#glitSw').innerHTML=GLITTER_COLS.map(g=>`<button class="sw ${g.id===S.glitCol?'on':''}" data-g="${g.id}" title="${g.name} glitter" aria-label="${g.name} glitter" style="background:${g.css||`linear-gradient(135deg,${g.cols[1]},${g.cols[0]} 55%,${g.cols[2]})`}"></button>`).join('');
+  $$('#glitSw .sw').forEach((el,i)=>el.addEventListener('click',()=>{ S.glitCol=el.dataset.g; renderAcc(); SND.play('select',{i:i+1}); }));
   const f=fullness(); $('#capBar i').style.width=Math.min(100,f)+'%'; $('#capTxt').textContent= f>=90?'just right ✨':f+'%';
   $('#capBar').classList.toggle('full',f>=90); $('#undo').disabled=!S.scoops.length;
 }
