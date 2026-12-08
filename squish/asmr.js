@@ -1,0 +1,198 @@
+// corchi squishy · ASMR sound engine
+// One shared engine for both squishy pages.
+//  - Every sound is a small synth "recipe" built from a few textures (crackle, squelch, bubble, body).
+//  - Each recipe belongs to a loudness tier and carries a calibration gain measured offline
+//    (see CAL below, produced by calibrate()), so every sound lands at its tier's level.
+//  - Each play is varied slightly (random grain timing and pitch inside each recipe, level ±1.5 dB) so nothing repeats mechanically.
+//  - Stereo: callers pass pan (-1 left … 1 right), e.g. which hand / where the finger is.
+//  - The master bus only has a gentle peak limiter, no heavy compression, so levels stay steady.
+
+export const TIER = { ui: -36, mat: -30, peak: -27 };   // target loudness, LUFS (momentary max)
+export const PEAK = { ui: -16, mat: -12, peak: -9 };    // peak ceilings, dBFS (before the master lift)
+
+const rnd = (a, b) => a + Math.random() * (b - a);
+const db = v => Math.pow(10, v / 20);
+const NOISE = new WeakMap();
+function noise(c) { // 2 s of white noise per context, reused with random offsets
+  let b = NOISE.get(c); if (b) return b;
+  b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; NOISE.set(c, b); return b;
+}
+function biq(c, type, f, q = .7, gain = 0) { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.gain.value = gain; return b; }
+function chain(...nodes) { for (let i = 0; i < nodes.length - 1; i++) nodes[i].connect(nodes[i + 1]); return nodes[nodes.length - 1]; }
+function pan(c, dest, p) { if (!p || !c.createStereoPanner) return dest; const s = c.createStereoPanner(); s.pan.value = Math.max(-1, Math.min(1, p)); s.connect(dest); return s; }
+
+// ---------- textures ----------
+// filtered noise with an amplitude envelope; `shape` = [[t(0..1), level], ...]
+function hiss(c, dest, t, dur, filters, shape, amp = 1, rate = 1) {
+  const s = c.createBufferSource(); s.buffer = noise(c); s.playbackRate.value = rate;
+  const g = c.createGain(); g.gain.setValueAtTime(0, t);
+  for (const [x, v] of shape) g.gain.linearRampToValueAtTime(v * amp, t + x * dur);
+  chain(s, ...filters, g, dest); s.start(t, rnd(0, 1.5), dur + .05); s.stop(t + dur + .05); return filters;
+}
+// sparse clicks (crisp wax, ice, perlite, glitter): a fresh buffer of tiny decaying bursts,
+// RMS-normalised so the random click count never changes the loudness
+function crackle(c, dest, t, dur, { rate = 40, clickMs = [.3, 2.5], bp = [2600, .6], hp = 900, lp = 9000, amp = 1, curve = x => 1, seedAmp = [.25, 1] } = {}) {
+  const sr = c.sampleRate, n = Math.max(1, Math.floor(sr * dur)), b = c.createBuffer(1, n, sr), d = b.getChannelData(0);
+  let tt = 0; const count = Math.max(1, Math.round(rate * dur * rnd(.8, 1.2)));
+  for (let k = 0; k < count; k++) {
+    tt = Math.random() * dur; const at = Math.floor(tt * sr); const len = Math.floor(sr * rnd(clickMs[0], clickMs[1]) / 1000);
+    const a = rnd(seedAmp[0], seedAmp[1]) * curve(tt / dur) * (Math.random() < .5 ? -1 : 1);
+    for (let i = 0; i < len && at + i < n; i++) d[at + i] += a * (Math.random() * 2 - 1) * Math.exp(-5 * i / len);
+  }
+  // soften the spikiest clicks (crest ≤ ~12 dB) so crunch stays crisp but never stabs the ear, then normalise
+  let e = 0; for (let i = 0; i < n; i++) e += d[i] * d[i]; let rms = Math.sqrt(e / n + 1e-9); const k = rms * 4;
+  for (let i = 0; i < n; i++) d[i] = k * Math.tanh(d[i] / k);
+  e = 0; for (let i = 0; i < n; i++) e += d[i] * d[i]; const norm = .12 / Math.sqrt(e / n + 1e-9);
+  for (let i = 0; i < n; i++) d[i] *= norm;
+  const s = c.createBufferSource(); s.buffer = b; const g = c.createGain(); g.gain.value = amp;
+  const f = [biq(c, 'highpass', hp, .5)]; if (bp) f.push(biq(c, 'peaking', bp[0], bp[1], 5)); f.push(biq(c, 'lowpass', lp, .5));
+  chain(s, ...f, g, dest); s.start(t);
+}
+// wet squelch: resonant band sweeping through noise, with a fluttering envelope
+function squelch(c, dest, t, dur, { f0 = 400, f1 = 1000, q = 5, amp = 1, flutter = .5, lp = 2600 } = {}) {
+  const bp = biq(c, 'bandpass', f0, q); bp.frequency.setValueAtTime(f0, t); bp.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const shape = []; const steps = 10; for (let i = 0; i <= steps; i++) { const x = i / steps; shape.push([x, Math.pow(Math.sin(Math.PI * x), .8) * (1 - flutter * Math.random())]); }
+  hiss(c, dest, t, dur, [bp, biq(c, 'lowpass', lp, .5)], shape, amp * 2.2);
+}
+// a single liquid bubble / drop (Minnaert-style rising sine)
+function bubble(c, dest, t, f = 700, amp = .3, len = .045, rise = 1.7) {
+  const o = c.createOscillator(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * rise, t + len * .8);
+  const g = c.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(amp, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+  chain(o, g, dest); o.start(t); o.stop(t + len + .02);
+}
+// soft tonal blip (UI): sine with a gentle pitch glide and a 2nd partial
+function blip(c, dest, t, f0, f1, len, amp = .3, partial = .15) {
+  for (const [m, a] of [[1, 1], [2, partial]]) { if (!a) continue;
+    const o = c.createOscillator(); o.frequency.setValueAtTime(f0 * m, t); o.frequency.exponentialRampToValueAtTime(f1 * m, t + len);
+    const g = c.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(amp * a, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+    chain(o, g, dest); o.start(t); o.stop(t + len + .02); }
+}
+// low, close "press" body: low-passed noise swell + a faint sub thump
+function body(c, dest, t, dur, { lo = 220, hi = 520, amp = 1, thump = 80, thumpAmp = .25 } = {}) {
+  const lp = biq(c, 'lowpass', lo, .9); lp.frequency.setValueAtTime(lo, t); lp.frequency.linearRampToValueAtTime(hi, t + dur * .4); lp.frequency.linearRampToValueAtTime(lo * .8, t + dur);
+  hiss(c, dest, t, dur, [lp], [[0, 0], [.25, 1], [.6, .7], [1, 0]], amp * 2.5);
+  if (thump) { const o = c.createOscillator(); o.frequency.setValueAtTime(thump * 1.3, t); o.frequency.exponentialRampToValueAtTime(thump * .8, t + .2);
+    const g = c.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(thumpAmp, t + .03); g.gain.exponentialRampToValueAtTime(.0001, t + .26);
+    chain(o, g, dest); o.start(t); o.stop(t + .3); }
+}
+function stereo(c, dest, p) { return pan(c, dest, p); }
+
+// ---------- recipes ----------
+// fn(c, dest, t, p): p.amt (0..1 strength), p.short (gesture grain), p.i (index for pitched UI), p.dir
+const PENTA = [784, 880, 1047, 1175, 1319, 1568, 1760];
+export const R = {
+  // UI · a soft "gummy" family
+  tap:     { tier: 'ui', fn: (c, d, t) => { blip(c, d, t, 560, 470, .07, .3, .1); hiss(c, d, t, .012, [biq(c, 'bandpass', 1800, 1.2)], [[0, 1], [1, 0]], .25); } },
+  step:    { tier: 'ui', fn: (c, d, t, p) => { const up = (p.dir ?? 1) > 0; const bp = biq(c, 'bandpass', up ? 500 : 1500, 1.4); bp.frequency.exponentialRampToValueAtTime(up ? 1500 : 500, t + .18);
+             hiss(c, d, t, .18, [bp], [[0, 0], [.5, 1], [1, 0]], .7); blip(c, d, t + .13, up ? 520 : 440, up ? 600 : 400, .09, .22, .1); } },
+  select:  { tier: 'ui', fn: (c, d, t, p) => { const f = PENTA[((p.i ?? 0) % PENTA.length + PENTA.length) % PENTA.length]; blip(c, d, t, f, f, .16, .14, .25); blip(c, d, t + .035, f * 1.5, f * 1.5, .14, .07, .2); } },
+  scoop:   { tier: 'ui', fn: (c, d, t) => { const bp = biq(c, 'bandpass', 2300, 2); bp.frequency.exponentialRampToValueAtTime(1600, t + .14);
+             hiss(c, d, t, .14, [bp], [[0, 0], [.3, 1], [.7, .6], [1, 0]], .5);
+             crackle(c, stereo(c, d, rnd(-.3, .3)), t + .16, .32, { rate: 40, hp: 4000, bp: [7000, .8], lp: 11000, amp: .5, curve: x => 1 - x }); } },
+  undo:    { tier: 'ui', fn: (c, d, t) => { blip(c, d, t, 520, 360, .11, .3, .08); } },
+  nope:    { tier: 'ui', fn: (c, d, t) => { blip(c, d, t, 330, 300, .08, .3, 0); blip(c, d, t + .12, 290, 250, .1, .3, 0); } },
+  shutter: { tier: 'ui', fn: (c, d, t) => { hiss(c, d, t, .03, [biq(c, 'bandpass', 2400, 1)], [[0, 1], [1, 0]], .5); blip(c, d, t + .04, 600, 900, .16, .2, .15); } },
+  start:   { tier: 'ui', fn: (c, d, t) => { blip(c, d, t, 420, 720, .18, .28, .12); bubble(c, d, t + .12, 900, .1); } },
+  seal:    { tier: 'ui', fn: (c, d, t) => { hiss(c, d, t, .2, [biq(c, 'bandpass', 900, .8)], [[0, 0], [.2, 1], [1, 0]], .5); blip(c, d, t + .12, 600, 900, .2, .22, .2); } },
+  drip:    { tier: 'ui', fn: (c, d, t) => { bubble(c, d, t, rnd(800, 1300), .35, .05, 1.8); } },
+
+  // crispy squishy
+  dipIn:   { tier: 'mat', fn: (c, d, t) => { body(c, d, t, .45, { lo: 180, hi: 420, amp: 1, thump: 90, thumpAmp: .3 }); for (let i = 0; i < 4; i++) bubble(c, d, t + .12 + i * rnd(.06, .12), rnd(320, 560), .12, .07, 1.5); } },
+  dipOut:  { tier: 'mat', fn: (c, d, t) => { squelch(c, d, t, .3, { f0: 300, f1: 700, q: 3, amp: .6 }); for (let i = 0; i < 3; i++) bubble(c, d, t + .25 + i * rnd(.15, .3), rnd(800, 1200), .2, .05, 1.8); } },
+  crack:   { tier: 'mat', fn: (c, d, t, p) => { const a = p.amt ?? .5;
+             crackle(c, d, t, .1 + .16 * a, { rate: 90 + 160 * a, clickMs: [.3, 1.6], hp: 1400, bp: [3200, .7], lp: 9000, curve: x => 1 - x * .7 });
+             crackle(c, d, t, .05 + .08 * a, { rate: 20 + 30 * a, clickMs: [1, 4], hp: 300, bp: [1100, 1], lp: 2400, amp: .6 }); } },
+  shatter: { tier: 'peak', fn: (c, d, t) => { crackle(c, stereo(c, d, -.5), t, .32, { rate: 140, hp: 1400, bp: [3200, .7], lp: 9500, curve: x => Math.pow(1 - x, 1.5) });
+             crackle(c, stereo(c, d, .5), t + .02, .32, { rate: 140, hp: 1400, bp: [3600, .7], lp: 9500, curve: x => Math.pow(1 - x, 1.5) });
+             crackle(c, d, t, .2, { rate: 60, clickMs: [1, 5], hp: 200, bp: [900, 1], lp: 2200, amp: .7 }); body(c, d, t, .2, { lo: 160, hi: 260, amp: .3, thump: 70, thumpAmp: .2 }); } },
+  clay:    { tier: 'mat', fn: (c, d, t, p) => { const k = p.short ? .6 : 1; body(c, d, t, .34 * k, { lo: 200, hi: 560, amp: 1, thump: p.short ? 0 : 85, thumpAmp: .18 });
+             crackle(c, d, t + .03, .25 * k, { rate: 25, hp: 1500, bp: [2500, .8], lp: 5000, amp: .25 }); } },
+  vaseline:{ tier: 'mat', fn: (c, d, t, p) => { const k = p.short ? .6 : 1; squelch(c, d, t, .36 * k, { f0: 420, f1: 1100, q: 6, flutter: .6 });
+             body(c, d, t, .3 * k, { lo: 160, hi: 320, amp: .4, thump: 0 }); const n = p.short ? 1 : 2 + (Math.random() * 2 | 0); for (let i = 0; i < n; i++) bubble(c, d, t + rnd(.08, .3 * k), rnd(450, 900), .12); } },
+  flour:   { tier: 'mat', fn: (c, d, t, p) => { const k = p.short ? .6 : 1; hiss(c, d, t, .38 * k, [biq(c, 'highpass', 180, .5), biq(c, 'lowpass', 900, .6)], [[0, 0], [.3, 1], [.7, .7], [1, 0]], 1.6);
+             crackle(c, d, t, .34 * k, { rate: 160, clickMs: [.2, .8], hp: 2500, bp: null, lp: 6000, amp: .22, seedAmp: [.1, .5] }); } },
+  coconut: { tier: 'mat', fn: (c, d, t, p) => { const k = p.short ? .6 : 1; squelch(c, d, t, .5 * k, { f0: 320, f1: 620, q: 4, flutter: .35, lp: 1600 });
+             body(c, d, t, .45 * k, { lo: 150, hi: 380, amp: .7, thump: p.short ? 0 : 70, thumpAmp: .15 }); } },
+  blocks:  { tier: 'mat', fn: (c, d, t, p) => { const n = p.short ? 2 + (Math.random() * 2 | 0) : 4 + (Math.random() * 3 | 0);
+             for (let i = 0; i < n; i++) { const tt = t + i * rnd(.025, .06), f = rnd(1300, 2400); const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = f;
+               const g = c.createGain(); g.gain.setValueAtTime(.0001, tt); g.gain.exponentialRampToValueAtTime(rnd(.08, .16), tt + .002); g.gain.exponentialRampToValueAtTime(.0001, tt + .03);
+               chain(o, biq(c, 'lowpass', 3000, .6), g, stereo(c, d, rnd(-.35, .35))); o.start(tt); o.stop(tt + .04); }
+             body(c, d, t, .2, { lo: 180, hi: 300, amp: .35, thump: 0 }); } },
+  peel:    { tier: 'mat', fn: (c, d, t, p) => { const a = p.amt ?? .5; squelch(c, d, t, .3, { f0: 600 + 300 * a, f1: 1500 + 600 * a, q: 8, flutter: .7, lp: 3000, amp: .8 });
+             const n = 2 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) bubble(c, d, t + .05 + i * .06 * (1 - i * .1), rnd(1400, 2400), .08, .025, 1.3); } },
+
+  // handmade ball
+  ballVaseline: { tier: 'mat', fn: (c, d, t, p) => { const k = p.short ? .6 : 1; squelch(c, d, t, .4 * k, { f0: 360, f1: 950, q: 5, flutter: .55 });
+             body(c, d, t, .36 * k, { lo: 140, hi: 300, amp: .7, thump: p.short ? 0 : 110, thumpAmp: .2 }); for (let i = 0; i < (p.short ? 1 : 2); i++) bubble(c, d, t + rnd(.1, .3 * k), rnd(380, 700), .1); } },
+  slush:   { tier: 'mat', fn: (c, d, t, p) => { const k = p.short ? .6 : 1; crackle(c, d, t, .36 * k, { rate: 110, clickMs: [.4, 2], hp: 1200, bp: [2600, .8], lp: 6500, curve: x => Math.sin(Math.PI * x) });
+             squelch(c, d, t, .34 * k, { f0: 300, f1: 600, q: 2.5, amp: .45, lp: 1400 }); } },
+  slime:   { tier: 'mat', fn: (c, d, t, p) => { const k = p.short ? .6 : 1; squelch(c, d, t, .36 * k, { f0: 320, f1: 950, q: 3, flutter: .6 });
+             const n = p.short ? 2 : 3 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) bubble(c, d, t + rnd(.04, .34 * k), rnd(380, 1000), .14, rnd(.035, .06)); } },
+  stretch: { tier: 'mat', fn: (c, d, t, p) => { const a = p.amt ?? .5; squelch(c, d, t, .32, { f0: 500 + 500 * a, f1: 1300 + 900 * a, q: 9, flutter: .75, lp: 3200, amp: .8 });
+             for (let i = 0; i < 2; i++) bubble(c, d, t + .1 + i * .08, rnd(1500, 2500), .07, .02, 1.3); } },
+  coreCrack: { tier: 'mat', fn: (c, d, t, p) => { const a = p.amt ?? .5; crackle(c, d, t, .09 + .08 * a, { rate: 130 + 120 * a, clickMs: [.3, 1.2], hp: 1600, bp: [3400, .7], lp: 9000 }); } },
+  coreBurst: { tier: 'peak', fn: (c, d, t) => { R.shatter.fn(c, d, t); hiss(c, d, t + .02, .25, [biq(c, 'lowpass', 700, .7)], [[0, 1], [1, 0]], .6); } },
+  perlite: { tier: 'mat', fn: (c, d, t, p) => { const k = p.short ? .6 : 1; crackle(c, stereo(c, d, -.25), t, .42 * k, { rate: 220, clickMs: [.2, .9], hp: 2200, bp: [4200, .6], lp: 8000, seedAmp: [.1, 1], curve: x => Math.sin(Math.PI * x) });
+             crackle(c, stereo(c, d, .25), t + .01, .42 * k, { rate: 220, clickMs: [.2, .9], hp: 2200, bp: [3800, .6], lp: 8000, seedAmp: [.1, 1], curve: x => Math.sin(Math.PI * x) }); } },
+  pop:     { tier: 'peak', fn: (c, d, t) => { bubble(c, d, t, 260, .45, .09, 2); hiss(c, d, t, .015, [biq(c, 'bandpass', 1500, 1)], [[0, 1], [1, 0]], .6);
+             squelch(c, d, t + .05, .3, { f0: 280, f1: 700, q: 3, amp: .6 }); for (let i = 0; i < 3; i++) bubble(c, d, t + .1 + i * rnd(.05, .1), rnd(500, 900), .12); } },
+  knead:   { tier: 'mat', fn: (c, d, t, p) => { const blend = p.amt ?? 0; body(c, d, t, .42, { lo: 190, hi: 480, amp: 1, thump: 70, thumpAmp: .15 });
+             squelch(c, d, t + .05, .34, { f0: 300, f1: 700, q: 3, amp: .35 + .35 * blend, lp: 1500 });
+             if (blend < .7) crackle(c, d, t + .04, .3, { rate: 40 * (1 - blend), hp: 1500, bp: [2800, .8], lp: 6000, amp: .35 }); if (Math.random() < .6) bubble(c, d, t + rnd(.15, .35), rnd(400, 700), .08); } },
+};
+
+// calibration gains (linear) measured by calibrate(): bring each recipe to its tier's loudness
+export let CAL = {"tap":0.4892,"step":0.2757,"select":0.5945,"scoop":0.1193,"undo":0.433,"nope":0.3368,"shutter":0.3442,"start":0.3499,"seal":0.2423,"drip":0.4561,"dipIn":0.1388,"dipOut":0.534,"crack":0.1174,"shatter":0.1305,"clay":0.1484,"vaseline":0.3057,"flour":0.1421,"coconut":0.1774,"blocks":0.7002,"peel":0.4466,"ballVaseline":0.2075,"slush":0.1256,"slime":0.3054,"stretch":0.5092,"coreCrack":0.127,"coreBurst":0.1712,"perlite":0.1113,"pop":0.5557,"knead":0.1368};
+
+// ---------- runtime ----------
+let ctx = null, bus = null;
+const last = {}; let voices = 0;
+export function audio() {
+  if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+    bus = ctx.createGain(); bus.gain.value = 1;
+    const hp = biq(ctx, 'highpass', 30, .5);
+    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 4; lim.ratio.value = 8; lim.attack.value = .002; lim.release.value = .12;
+    const out = ctx.createGain(); out.gain.value = db(8); // lift the whole calibrated mix to a comfortable listening level
+    chain(bus, hp, lim, out, ctx.destination); }
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+// play(name, {amt, pan, short, i, dir, tier, gap, at})
+export function play(name, p = {}) {
+  const r = R[name]; const c = audio(); if (!r || !c) return;
+  const now = c.currentTime, gap = p.gap ?? .05;
+  if (last[name] && now - last[name] < gap) return; last[name] = now;
+  if (voices > 10) return; voices++; setTimeout(() => voices--, 700);
+    const strength = p.amt == null ? 0 : (p.amt - .5) * 6;      // ±3 dB with strength
+  const g = c.createGain(); g.gain.value = (CAL[name] || 1) * db((p.tier ? TIER[p.tier] - TIER[r.tier] : 0) + strength + rnd(-1.5, 1.5) + (p.short ? -2 : 0));
+  g.connect(pan(c, bus, p.pan || 0));
+  const vary = c.createGain(); vary.connect(g);
+  try { r.fn(c, vary, now + .005 + (p.at || 0), p); } catch (e) { }
+}
+export const haptic = ms => { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { } };
+
+// ---------- calibration (run in a browser: renders every recipe offline and measures it) ----------
+export async function measure(name, p = { amt: .5 }, runs = 8) {
+  const r = R[name]; const SR = 44100, N = SR * 1.6; let tot = 0; let peak = 0;
+  for (let k = 0; k < runs; k++) {
+    const oc = new OfflineAudioContext(2, N, SR); const g = oc.createGain(); g.gain.value = (CAL[name] || 1); g.connect(oc.destination);
+    r.fn(oc, g, 0.01, p); const buf = await oc.startRendering();
+    // K-weighting (approx) then 400 ms momentary max
+    const kc = new OfflineAudioContext(2, N, SR); const s = kc.createBufferSource(); s.buffer = buf;
+    chain(s, biq(kc, 'highshelf', 1500, .7, 4), biq(kc, 'highpass', 38, .5), kc.destination); s.start(); const y = await kc.startRendering();
+    const L = y.getChannelData(0), Rr = y.getChannelData(1), W = SR * .4 | 0; let acc = 0, m = 0;
+    for (let i = 0; i < L.length; i++) { acc += L[i] * L[i] + Rr[i] * Rr[i]; if (i >= W) acc -= L[i - W] * L[i - W] + Rr[i - W] * Rr[i - W]; if (i >= W - 1 && acc / W > m) m = acc / W; }
+    const raw = buf.getChannelData(0); for (const v of raw) peak = Math.max(peak, Math.abs(v));
+    tot += m;
+  }
+  return { lufs: -0.691 + 10 * Math.log10(tot / runs + 1e-12), peak: 20 * Math.log10(peak + 1e-9) };
+}
+export async function calibrate() { // returns a new CAL table hitting each tier
+  const out = {};
+  // two limits: loudness hits the tier target, and peaks stay under the tier's ceiling,
+  // because very short clicks sound louder than a 400 ms loudness window says
+  for (const name of Object.keys(R)) { const save = CAL[name]; CAL[name] = 1; const { lufs, peak } = await measure(name); CAL[name] = save;
+    const t = R[name].tier; out[name] = +Math.min(db(TIER[t] - lufs), db(PEAK[t] - peak)).toFixed(4); }
+  return out;
+}
