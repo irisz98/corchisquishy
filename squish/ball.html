@@ -375,9 +375,12 @@ function sfxCrack(amt=.6,hi=false){ const ac=audio(); if(!ac) return; const now=
   if(navigator.vibrate) navigator.vibrate(10); }
 function sfxSand(){ const ac=audio(); if(!ac) return; play(noiseBuf(.35,t=>(Math.random()*2-1)*(Math.random()<.3?1:.2)*Math.sin(Math.PI*t/.35)),[biq('bandpass',3500,1.2)],.35); }
 function sfxBloop(f0=420,f1=140,vol=.25,d=.22){ const ac=audio(); if(!ac) return; const now=ac.currentTime; const o=ac.createOscillator(); o.frequency.setValueAtTime(f0,now); o.frequency.exponentialRampToValueAtTime(f1,now+d); const g=ac.createGain(); g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(vol,now+.02); g.gain.exponentialRampToValueAtTime(.001,now+d+.05); o.connect(g).connect(ac.destination); o.start(); o.stop(now+d+.1); }
+function sfxSticky(peel=false){ const ac=audio(); if(!ac) return; const now=ac.currentTime; const d=peel?.32:.5;
+  const bp=biq('bandpass',peel?700:450,1.6); bp.frequency.linearRampToValueAtTime(peel?1400:800,now+d);
+  play(noiseBuf(d,t=>{ const env=Math.sin(Math.PI*t/d); return ((Math.random()<(peel?.006:.0035)?(Math.random()*2-1):0)+(Math.random()*2-1)*.06)*env; }),[bp,biq('lowpass',1800)],.12); }
 function sfxTick(){ sfxBloop(900,600,.08,.06); }
 function sfxSqueeze(){ const ac=audio(); if(!ac) return; const now=ac.currentTime; const F=currentFill();
-  if(F.id==='vaseline'){ const bp=biq('bandpass',350,7); bp.frequency.setValueAtTime(350,now); bp.frequency.exponentialRampToValueAtTime(1200,now+.18); bp.frequency.exponentialRampToValueAtTime(260,now+.5); play(noiseBuf(.5,t=>(Math.random()*2-1)*Math.sin(Math.PI*t/.5)),[bp],.9); }
+  if(F.id==='vaseline'){ sfxSticky(); }
   if(F.id==='slush'){ sfxCrack(.7,true); play(noiseBuf(.3,t=>(Math.random()*2-1)*Math.sin(Math.PI*t/.3)),[biq('highpass',4000)],.18); }
   if(F.id==='slime'){ const bp=biq('bandpass',600,5); bp.frequency.setValueAtTime(500,now); bp.frequency.exponentialRampToValueAtTime(1600,now+.25); play(noiseBuf(.3,t=>(Math.random()*2-1)*Math.sin(Math.PI*t/.3)),[bp],.7); setTimeout(()=>sfxBloop(500+Math.random()*400,180,.12,.08),180); }
 }
@@ -404,7 +407,7 @@ canvas.addEventListener('pointermove',e=>{
   if(drag.sq){ const h=hitSkin(e); if(!h||!active) return; const nd=dentFromHit(h); if(nd.c.distanceTo(active.c)>.2){ active.held=false; nd.depth=active.depth*.6; active=nd; dents.push(nd); if(dents.length>6) dents.shift(); } }
   else { vYaw=dx*.006; vPitch=dy*.004; yaw+=vYaw; pitch=clamp(pitch+vPitch,-.9,.9); }
 });
-const end=()=>{ if(active){ active.held=false; jv+=.6; if(currentFill().id==='slime') setTimeout(()=>sfxBloop(300,700,.08,.1),120); } active=null; drag=null; };
+const end=()=>{ if(active){ active.held=false; jv+=.6; if(currentFill().id==='slime') setTimeout(()=>sfxBloop(300,700,.08,.1),120); if(currentFill().id==='vaseline') sfxSticky(true); } active=null; drag=null; };
 canvas.addEventListener('pointerup',end); canvas.addEventListener('pointercancel',end);
 
 let jw=0,jv=0,squash=0;
