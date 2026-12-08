@@ -49,11 +49,20 @@ function crackle(c, dest, t, dur, { rate = 40, clickMs = [.3, 2.5], bp = [2600, 
   const f = [biq(c, 'highpass', hp, .5)]; if (bp) f.push(biq(c, 'peaking', bp[0], bp[1], 5)); f.push(biq(c, 'lowpass', lp, .5));
   chain(s, ...f, g, dest); s.start(t);
 }
-// wet squelch: resonant band sweeping through noise, with a fluttering envelope
+// wet squelch, built like real goo: a muffled low "press" bed plus many tiny air-pocket pops
+// (soft rising sine blips under a low-pass). No hissy band-passed noise, which sounded harsh.
 function squelch(c, dest, t, dur, { f0 = 400, f1 = 1000, q = 5, amp = 1, flutter = .5, lp = 2600 } = {}) {
-  const bp = biq(c, 'bandpass', f0, q); bp.frequency.setValueAtTime(f0, t); bp.frequency.exponentialRampToValueAtTime(f1, t + dur);
-  const shape = []; const steps = 10; for (let i = 0; i <= steps; i++) { const x = i / steps; shape.push([x, Math.pow(Math.sin(Math.PI * x), .8) * (1 - flutter * Math.random())]); }
-  hiss(c, dest, t, dur, [bp, biq(c, 'lowpass', lp, .5)], shape, amp * 2.2);
+  const soft = biq(c, 'lowpass', Math.min(lp, 2200), .5); soft.connect(dest);
+  // muffled bed: the hand pressing into gel
+  const bed = biq(c, 'lowpass', 260, .8); bed.frequency.setValueAtTime(220, t); bed.frequency.linearRampToValueAtTime(380, t + dur * .4); bed.frequency.linearRampToValueAtTime(200, t + dur);
+  hiss(c, dest, t, dur, [bed, biq(c, 'lowpass', 700, .5)], [[0, 0], [.2, 1], [.65, .75], [1, 0]], amp * 1.6);
+  // air pockets: clustered, random-size pops that rise in pitch through the squeeze
+  const n = Math.max(3, Math.round(dur * (28 + 40 * flutter)));
+  for (let i = 0; i < n; i++) {
+    const x = Math.pow(Math.random(), .9), tt = t + x * dur, env = Math.sin(Math.PI * Math.min(.98, x + .02));
+    const f = Math.min(1800, (f0 + (f1 - f0) * x) * rnd(.6, 1.15));
+    bubble(c, soft, tt, f, amp * env * rnd(.05, .16), rnd(.012, .035), rnd(1.2, 1.55));
+  }
 }
 // a single liquid bubble / drop (Minnaert-style rising sine)
 function bubble(c, dest, t, f = 700, amp = .3, len = .045, rise = 1.7) {
@@ -71,7 +80,7 @@ function blip(c, dest, t, f0, f1, len, amp = .3, partial = .15) {
 // low, close "press" body: low-passed noise swell + a faint sub thump
 function body(c, dest, t, dur, { lo = 220, hi = 520, amp = 1, thump = 80, thumpAmp = .25 } = {}) {
   const lp = biq(c, 'lowpass', lo, .9); lp.frequency.setValueAtTime(lo, t); lp.frequency.linearRampToValueAtTime(hi, t + dur * .4); lp.frequency.linearRampToValueAtTime(lo * .8, t + dur);
-  hiss(c, dest, t, dur, [lp], [[0, 0], [.25, 1], [.6, .7], [1, 0]], amp * 2.5);
+  hiss(c, dest, t, dur, [lp, biq(c, 'lowpass', Math.max(700, hi * 1.6), .5)], [[0, 0], [.25, 1], [.6, .7], [1, 0]], amp * 2.5);
   if (thump) { const o = c.createOscillator(); o.frequency.setValueAtTime(thump * 1.3, t); o.frequency.exponentialRampToValueAtTime(thump * .8, t + .2);
     const g = c.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(thumpAmp, t + .03); g.gain.exponentialRampToValueAtTime(.0001, t + .26);
     chain(o, g, dest); o.start(t); o.stop(t + .3); }
@@ -143,7 +152,7 @@ export const R = {
 };
 
 // calibration gains (linear) measured by calibrate(): bring each recipe to its tier's loudness
-export let CAL = {"tap":0.4892,"step":0.2757,"select":0.5945,"scoop":0.1193,"undo":0.433,"nope":0.3368,"shutter":0.3442,"start":0.3499,"seal":0.2423,"drip":0.4561,"dipIn":0.1388,"dipOut":0.534,"crack":0.1174,"shatter":0.1305,"clay":0.1484,"vaseline":0.3057,"flour":0.1421,"coconut":0.1774,"blocks":0.7002,"peel":0.4466,"ballVaseline":0.2075,"slush":0.1256,"slime":0.3054,"stretch":0.5092,"coreCrack":0.127,"coreBurst":0.1712,"perlite":0.1113,"pop":0.5557,"knead":0.1368};
+export let CAL = {"tap":0.4948,"step":0.2733,"select":0.5945,"scoop":0.1218,"undo":0.433,"nope":0.3368,"shutter":0.3449,"start":0.3499,"seal":0.2387,"drip":0.4567,"dipIn":0.1367,"dipOut":0.4178,"crack":0.1213,"shatter":0.1413,"clay":0.1374,"vaseline":0.2085,"flour":0.1425,"coconut":0.1397,"blocks":0.6447,"peel":0.3193,"ballVaseline":0.1669,"slush":0.1329,"slime":0.2289,"stretch":0.2954,"coreCrack":0.1296,"coreBurst":0.1785,"perlite":0.1109,"pop":0.4737,"knead":0.1237};
 
 // ---------- runtime ----------
 let ctx = null, bus = null;
