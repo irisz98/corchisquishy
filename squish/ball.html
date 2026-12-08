@@ -163,8 +163,8 @@ const FILLS = [
 ];
 // how much of the core shows through: real refraction (transmission) + blur (roughness) + milkiness
 const CLARITY = {
-  clear: {label:'Crystal clear', trans:1,   rough:.03, thick:1,   att:1.5, lift:.3,  bubbles:28},
-  milky: {label:'Milky',         trans:.88, rough:.32, thick:1.3, att:1.1, lift:.22, bubbles:16},
+  clear: {label:'Crystal clear', trans:1,   rough:.03, thick:1,   att:1.5, lift:.3,  bubbles:0},
+  milky: {label:'Milky',         trans:.88, rough:.32, thick:1.3, att:1.1, lift:.22, bubbles:0},
   frost: {label:'Frosty',        trans:.35, rough:.72, thick:1.6, att:.7,  lift:.15, bubbles:150},
 };
 // shimmer stirred into Vaseline / slime: fine glitter, or mica powder for a pearly sheen
@@ -282,7 +282,7 @@ const ICE_N=260; const iceMesh=new THREE.InstancedMesh(new THREE.IcosahedronGeom
 const ice0=[]; for(let i=0;i<ICE_N;i++){ const v=new THREE.Vector3().randomDirection().multiplyScalar(Math.cbrt(rnd(.05,1))*FR*.95); ice0.push({p:v,s:rnd(.5,1.4),q:new THREE.Quaternion().random()}); }
 iceMesh.renderOrder=5; jig.add(iceMesh);
 // tiny air bubbles trapped in the filling (lots in a slushie, a few in clear jelly)
-const BUB_N=150; const bubMesh=new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.55,roughness:0,clearcoat:1,envMapIntensity:3.2,emissive:0xffffff,emissiveIntensity:.25,depthWrite:false}),BUB_N);
+const BUB_N=150; const bubMesh=new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.3,roughness:0,clearcoat:1,envMapIntensity:3,depthWrite:false}),BUB_N);
 const bub0=[]; for(let i=0;i<BUB_N;i++){ const v=new THREE.Vector3().randomDirection().multiplyScalar(Math.cbrt(rnd(.08,1))*FR*.96); bub0.push({p:v,s:rnd(.008,.03)*(Math.random()<.15?1.8:1)}); }
 bubMesh.renderOrder=7; jig.add(bubMesh);
 // fine glitter stirred through the filling (shimmer = glitter)
@@ -564,6 +564,22 @@ function keepInside(it){
       skinAt(_rim,_sk); const m=_sk.length(); over=Math.max(over,_rim.dot(_kq.copy(_sk).divideScalar(m))-(m-.03-gap)); } }
   if(over>0){ cur.addScaledVector(_n,-over); const vn=it.wv.dot(_n); if(vn>0) it.wv.addScaledVector(_n,-vn); }
 }
+// add-ins knock into each other when the ball is squeezed: a tap when two hard bits meet with some speed
+const CLACK_F={ice:2300,tube:2000,gear:1750,shell:2600,conch:2200,pearl:3000,snow:1600,tree:1500,santa:1450,apple:1550,fruit:1550};
+const touching=new Set(); let lastClack=0, itemUid=0;
+const _rv=new THREE.Vector3();
+function clacks(){
+  const now=performance.now(), hard=items.filter(it=>CLACK_F[it.kind]&&it.t>=1);
+  for(let i=0;i<hard.length;i++) for(let j=i+1;j<hard.length;j++){
+    const a=hard[i], b=hard[j]; a.uid??=++itemUid; b.uid??=++itemUid; const key=a.uid<b.uid?a.uid+':'+b.uid:b.uid+':'+a.uid;
+    const d=a.obj.position.distanceTo(b.obj.position), hit=d<(a.rad+b.rad)*.6;
+    if(hit&&!touching.has(key)){ touching.add(key);
+      const sp=_rv.subVectors(a.wv,b.wv).length();
+      if(sp>.12 && now-lastClack>45){ lastClack=now; const f=Math.sqrt(CLACK_F[a.kind]*CLACK_F[b.kind]);
+        SND.play('clack',{f,amt:clamp(.25+sp*.35,.25,1),pan:clamp((a.obj.position.x+b.obj.position.x)/(2*R),-1,1)*.5,double:Math.random()<.3,gap:.03}); } }
+    else if(!hit&&d>(a.rad+b.rad)*.68) touching.delete(key);
+  }
+}
 function updateItems(dt){
   let moving=false;
   for(const it of items){
@@ -580,6 +596,7 @@ function updateItems(dt){
     if(it.wv.lengthSq()>1e-5) moving=true;
   }
   for(const g of glitterPts){ if(performance.now()-g.born<450) { dirty=true; moving=true; } }
+  if(moving) clacks();
   return moving;
 }
 
