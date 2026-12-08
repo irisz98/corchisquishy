@@ -176,8 +176,26 @@ export function audio() {
     const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 4; lim.ratio.value = 8; lim.attack.value = .002; lim.release.value = .12;
     const out = ctx.createGain(); out.gain.value = db(8); // lift the whole calibrated mix to a comfortable listening level
     chain(bus, hp, lim, out, ctx.destination); }
-  if (ctx.state === 'suspended') ctx.resume();
+  if (ctx.state !== 'running') revive();
   return ctx;
+}
+// Phones: when the browser goes to the background, iOS "interrupts" (and Android suspends) the audio context.
+// It only comes back from a user gesture, and sometimes not at all, so: resume on return / next touch,
+// play a silent buffer to unlock it, and if it still won't run, build a fresh context.
+let reviving = false;
+function unlock(c) { try { const b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch (e) { } }
+function rebuild() { try { if (ctx && ctx.state !== 'closed') ctx.close().catch(() => { }); } catch (e) { } ctx = null; for (const k in last) delete last[k]; for (const k in fat) delete fat[k]; voices = 0; audio(); if (ctx) unlock(ctx); }
+function revive(fromGesture) {
+  if (!ctx || ctx.state === 'running' || reviving) return;
+  if (ctx.state === 'closed') { if (fromGesture) rebuild(); return; }
+  reviving = true; if (fromGesture) unlock(ctx);
+  const p = ctx.resume(); const done = () => { reviving = false; if (fromGesture && ctx && ctx.state !== 'running') rebuild(); };
+  if (p && p.then) Promise.race([p, new Promise(r => setTimeout(r, 400))]).then(done, done); else done();
+}
+if (typeof document !== 'undefined') {
+  for (const t of ['pointerdown', 'touchend', 'keydown']) document.addEventListener(t, () => revive(true), { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) revive(false); });
+  addEventListener('pageshow', () => revive(false)); addEventListener('focus', () => revive(false));
 }
 // play(name, {amt, pan, short, i, dir, tier, gap, at})
 export function play(name, p = {}) {
