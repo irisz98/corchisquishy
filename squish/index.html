@@ -8,13 +8,14 @@
 <link rel="icon" type="image/png" href="brand/favicon-96.png">
 <link rel="apple-touch-icon" href="brand/corchi-logo-256.png">
 <link rel="stylesheet" href="style.css">
+<script src="lib/qrcode.js"></script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
 <body class="introOn">
 <canvas id="c"></canvas>
 
 <div class="top">
-  <div class="brand"><img class="logo" src="brand/corchi-logo-256.png" alt="corchi squishy"><span class="bt"><b>corchi squishy</b><small>Crispy Squish Lab</small></span></div>
+  <div class="brand"><img class="logo" src="brand/corchi-logo-256.png" alt="corchi squishy"><span class="bt"><b>corchi squishy</b><small>Crispy Squish Lab</small></span><a class="modelink" href="ball.html" title="Switch to the handmade ball">🫧 Ball</a></div>
   <div class="steps" id="steps">
     <button data-go="0">1</button><button data-go="1">2</button><button data-go="2">3</button><button data-go="3">4</button>
   </div>
@@ -28,9 +29,6 @@
     <div class="eyebrow">Step 1 · Base</div>
     <h2>Pick something to squish</h2>
     <div class="scroller" id="bases"></div>
-    <div class="row"><span class="lbl">Poly</span>
-      <div class="seg" id="poly"><button data-v="0">Chunky</button><button data-v="1">Classic</button><button data-v="2">Fine</button></div>
-    </div>
     <button class="next" data-next>Mix my clay →</button>
   </section>
 
@@ -101,6 +99,8 @@
 </div></div>
 
 <script type="module">
+import * as SND from './asmr.js';
+import { drawQR } from './share.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
 
@@ -218,7 +218,7 @@ const grain = grainTexture();
 
 /* ---------------- state ---------------- */
 const S = {
-  step:0, maxStep:0, base:0, poly:1, ratio:30, fill:0, color:null, face:'cute',
+  step:0, maxStep:0, base:0, poly:2, ratio:30, fill:0, color:null, face:'cute',
   wax:0, layers:0, dipping:false, crunchTotal:0,
 };
 
@@ -512,67 +512,14 @@ function updateFlakes(dt){
     if(f.life<=0||f.m.position.y<-3){ scene.remove(f.m); f.m.geometry.dispose(); f.m.material.dispose(); flakes.splice(i,1);} }
 }
 
-/* ---------------- audio ---------------- */
-let AC=null;
-function audio(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} } if(AC&&AC.state==='suspended') AC.resume(); return AC; }
-let MASTER=null; function OUT(){ if(!MASTER){ MASTER=AC.createGain(); MASTER.gain.value=.6; const warm=AC.createBiquadFilter(); warm.type='lowpass'; warm.frequency.value=6500; warm.Q.value=.5;
-  const comp=AC.createDynamicsCompressor(); comp.threshold.value=-30; comp.knee.value=14; comp.ratio.value=10; comp.attack.value=.003; comp.release.value=.25;
-  MASTER.connect(warm).connect(comp).connect(AC.destination); } return MASTER; }
-function noiseBuf(dur, fn){ const ac=AC, n=Math.floor(ac.sampleRate*dur), b=ac.createBuffer(1,n,ac.sampleRate), d=b.getChannelData(0); for(let i=0;i<n;i++) d[i]=fn(i/ac.sampleRate,i); return b; }
-let lastCrack=0;
-function sfxCrack(amount){
-  const ac=audio(); if(!ac) return; const now=ac.currentTime; if(now-lastCrack<.045) return; lastCrack=now;
-  const amt=clamp(amount,0,1), dur=.06+.22*amt;
-  // sparse impulses = crackle
-  const dens = .0012+.004*amt;
-  const buf = noiseBuf(dur,(t)=> Math.random()<dens ? (Math.random()*2-1)*(1-t/dur) : (Math.random()*2-1)*.04*(1-t/dur));
-  const src=ac.createBufferSource(); src.buffer=buf; src.playbackRate.value=.8+Math.random()*.5;
-  const hp=ac.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=900+Math.random()*900;
-  const pk=ac.createBiquadFilter(); pk.type='peaking'; pk.frequency.value=3200; pk.gain.value=6;
-  const g=ac.createGain(); g.gain.value=.55+.6*amt;
-  src.connect(hp).connect(pk).connect(g).connect(OUT()); src.start();
-  if(navigator.vibrate) navigator.vibrate(amt>.5?[12,20,8]:8);
-}
-let squishNode=null;
-function sfxSquish(){
-  const ac=audio(); if(!ac) return; const now=ac.currentTime;
-  const kind = FILLS[S.fill].sound;
-  if(kind==='clack'){ // loud rattling blocks
-    for(let i=0;i<4+Math.floor(Math.random()*3);i++){ const t=now+i*(.015+Math.random()*.03);
-      const o=ac.createOscillator(); o.type=Math.random()<.5?'square':'triangle'; o.frequency.value=900+Math.random()*2200;
-      const g=ac.createGain(); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.09,t+.002); g.gain.exponentialRampToValueAtTime(.001,t+.035);
-      const bp=ac.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=1800+Math.random()*1500; bp.Q.value=3;
-      o.connect(bp).connect(g).connect(OUT()); o.start(t); o.stop(t+.05); }
-    const nb=noiseBuf(.08,(t)=>(Math.random()*2-1)*Math.exp(-t*60)); const src=ac.createBufferSource(); src.buffer=nb; const lpn=ac.createBiquadFilter(); lpn.type='lowpass'; lpn.frequency.value=2500; const g=ac.createGain(); g.gain.value=.12; src.connect(lpn).connect(g).connect(OUT()); src.start();
-    if(navigator.vibrate) navigator.vibrate([6,10,6]); return; }
-  if(kind==='sticky'){ sfxSticky(.6); return; }
-  if(kind==='puff'){
-    const d=.4; const buf=noiseBuf(d,(t)=>(Math.random()*2-1)*Math.sin(Math.PI*t/d));
-    const src=ac.createBufferSource(); src.buffer=buf; const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.setValueAtTime(500,now); lp.frequency.exponentialRampToValueAtTime(150,now+d);
-    const g=ac.createGain(); g.gain.value=.35; src.connect(lp).connect(g).connect(OUT()); src.start(); return; }
-  const buf=noiseBuf(.35,(t)=> (Math.random()*2-1)*Math.sin(Math.PI*t/.35));
-  const src=ac.createBufferSource(); src.buffer=buf;
-  const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.setValueAtTime(900,now); lp.frequency.exponentialRampToValueAtTime(220,now+.35);
-  const g=ac.createGain(); g.gain.value=.22; src.connect(lp).connect(g).connect(OUT()); src.start();
-}
-function sfxSticky(amt=.6, peel=false){
-  const ac=audio(); if(!ac) return; const now=ac.currentTime;
-  const d = peel ? .32 : .5;
-  // sparse soft "tack" micro-pops over a faint wet bed = sticky, gluey texture
-  const buf=noiseBuf(d,(t)=>{ const env=Math.sin(Math.PI*t/d); const tack = Math.random()<(peel?.006:.0035) ? (Math.random()*2-1) : 0; return (tack*1.0 + (Math.random()*2-1)*.06)*env; });
-  const src=ac.createBufferSource(); src.buffer=buf; src.playbackRate.value=.7+Math.random()*.2;
-  const bp=ac.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=1.6;
-  bp.frequency.setValueAtTime(peel?700:450,now); bp.frequency.linearRampToValueAtTime(peel?1400:800,now+d);
-  const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=1800;
-  const g=ac.createGain(); g.gain.value=.16*(.5+amt); src.connect(bp).connect(lp).connect(g).connect(OUT()); src.start();
-}
-function sfxBloop(f0=420,f1=140,vol=.25,d=.22){
-  const ac=audio(); if(!ac) return; const now=ac.currentTime;
-  const o=ac.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(f0,now); o.frequency.exponentialRampToValueAtTime(f1,now+d);
-  const g=ac.createGain(); g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(vol,now+.02); g.gain.exponentialRampToValueAtTime(.001,now+d+.05);
-  o.connect(g).connect(OUT()); o.start(); o.stop(now+d+.1);
-}
-function sfxTick(){ sfxBloop(900,600,.08,.06); }
+/* ---------------- audio (shared ASMR engine: asmr.js) ---------------- */
+const audio = SND.audio;
+let fingerX = innerWidth/2;
+const panAt = x => clamp(((x ?? fingerX)/innerWidth)*2-1,-1,1)*.7;   // finger position -> left/right ear
+function sfxCrack(amount){ if(amount>=.95) SND.play('shatter',{pan:panAt()*.4,gap:.15}); else SND.play('crack',{amt:amount,pan:panAt(),gap:.07}); SND.haptic(amount>.5?[12,20,8]:8); }
+function sfxSquish(short=false, amt=.5){ SND.play(FILLS[S.fill].id,{short,amt,pan:panAt(),gap:short?.09:.05}); if(FILLS[S.fill].id==='blocks') SND.haptic([6,10,6]); }
+function sfxPeel(amt=.5){ SND.play('peel',{amt,pan:panAt()}); }
+function sfxTick(){ SND.play('tap'); }
 
 /* ---------------- wax pot ---------------- */
 const pot = new THREE.Group(); scene.add(pot);
@@ -614,7 +561,7 @@ function canSquish(){ return !S.dipping && S.step!==2; }
 canvas.addEventListener('pointerdown', e=>{
   audio(); canvas.setPointerCapture(e.pointerId); idle=0;
   const hit = canSquish()? pickClay(e) : null;
-  if(hit){ const h=hitToOriginal(hit); activeDent={c:h.c, dir:h.dir, depth:0, target:1, held:true, cracked:0}; M.dents.push(activeDent); if(M.dents.length>8) M.dents.shift(); drag={squish:true,x:e.clientX,y:e.clientY,id:e.pointerId}; sfxSquish(); hideHint();
+  if(hit){ fingerX=e.clientX; const h=hitToOriginal(hit); activeDent={c:h.c, dir:h.dir, depth:0, target:1, held:true, cracked:0}; M.dents.push(activeDent); if(M.dents.length>8) M.dents.shift(); drag={squish:true,x:e.clientX,y:e.clientY,id:e.pointerId,dist:0,t:performance.now()}; sfxSquish(); hideHint();
     if(M.thick>.001 && S.layers>0){ const k=clayParams().crackMul*.09/Math.sqrt(S.layers); for(let f=0;f<M.nF;f++) if(!M.gone[f]) M.crack[f]=Math.min(1,M.crack[f]+Math.random()*k); M.dirty=true; } }
   else { drag={squish:false,x:e.clientX,y:e.clientY,id:e.pointerId}; canvas.style.cursor='grabbing'; }
 });
@@ -625,10 +572,13 @@ canvas.addEventListener('pointermove', e=>{
   const dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag.x=e.clientX; drag.y=e.clientY;
   if(drag.squish){
     const hit=pickClay(e); if(!hit||!activeDent) return; const h=hitToOriginal(hit);
-    if(h.c.distanceTo(activeDent.c)>.16){ activeDent.held=false; activeDent={c:h.c,dir:h.dir,depth:activeDent.depth*.6,target:1,held:true,cracked:0}; M.dents.push(activeDent); if(FILLS[S.fill].sound==='clack'||Math.random()<.3) sfxSquish(); if(M.dents.length>8) M.dents.shift(); }
+    if(h.c.distanceTo(activeDent.c)>.16){ activeDent.held=false; activeDent={c:h.c,dir:h.dir,depth:activeDent.depth*.6,target:1,held:true,cracked:0}; M.dents.push(activeDent); if(M.dents.length>8) M.dents.shift(); }
+    // the sound follows the finger: every ~26 px of travel plays a short grain of the filling, louder when faster
+    fingerX=e.clientX; drag.dist+=Math.hypot(dx,dy); const now=performance.now();
+    if(drag.dist>26){ const speed=drag.dist/Math.max(16,now-drag.t); sfxSquish(true, clamp(.3+speed*.35,.3,1)); drag.dist=0; drag.t=now; }
   } else { vYaw = dx*.006; vPitch = dy*.004; yaw+=vYaw; pitch=clamp(pitch+vPitch,-.9,.9); }
 });
-const endDrag=e=>{ if(!drag) return; if(activeDent){ activeDent.held=false; jiggle(.05); if(FILLS[S.fill].sound==='sticky') sfxSticky(.5,true); } activeDent=null; drag=null; canvas.style.cursor=''; };
+const endDrag=e=>{ if(!drag) return; if(activeDent){ activeDent.held=false; jiggle(.05); if(FILLS[S.fill].sound==='sticky') sfxPeel(FILLS[S.fill].id==='coconut'?.25:.55); } activeDent=null; drag=null; canvas.style.cursor=''; };
 canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
 
 /* jiggle spring */
@@ -667,7 +617,7 @@ function waxLeft(){ return S.layers>0 ? Math.max(0, 1 - M.goneCount/M.nF) : 0; }
 function waxGone(){
   // shed the last bits, then the squishy is bare and ready for a fresh dip
   for(let f=0;f<M.nF;f++) if(!M.gone[f]){ M.gone[f]=1; if(Math.random()<.12) spawnFlake(f); }
-  sfxCrack(1); setTimeout(()=>sfxCrack(.8),90);
+  sfxCrack(1);
   S.layers=0; M.thick=M.thickGoal=0; M.glitter.visible=false; M.crack.fill(0); M.gone.fill(0); M.goneCount=0; M.dirty=true;
   popText('wax all gone!'); updateWaxUI(); updatePlayUI(); renderRecipe();
 }
@@ -719,14 +669,14 @@ function updateDip(dt){
   // coverage: everything below the liquid surface gets wax (local y)
   const coverLocal = (surfaceY - y)/1;
   if(dip.layer===1){ waxUniforms.uCover.value = Math.max(waxUniforms.uCover.value===99?-9:waxUniforms.uCover.value, coverLocal); M.thick = M.thickGoal = .028; }
-  if(t>.5 && !dip.splashed && y < surfaceY+1.1){ dip.splashed=true; sfxBloop(380,120,.3,.3); splash(); if(dip.layer>1){ /* heal + thicken */ } }
+  if(t>.5 && !dip.splashed && y < surfaceY+1.1){ dip.splashed=true; SND.play('dipIn'); splash(); if(dip.layer>1){ /* heal + thicken */ } }
   if(t>1.0){ // while submerged: heal old cracks, grow thickness
     if(dip.layer===1){ M.crack.fill(0); M.gone.fill(0); M.goneCount=0; }
     if(dip.layer>1){ M.crack.fill(0); M.gone.fill(0); M.goneCount=0; M.thickGoal = .028 + (dip.layer-1)*.02; }
     M.glitter.visible = !!WAXES[S.wax].glitter;
     M.shell.material.opacity = Math.min(.85, WAXES[S.wax].op + (dip.layer-1)*.07);
   }
-  if(t>2.0 && !dip.splash2){ dip.splash2=true; sfxBloop(260,520,.18,.25); splash(); }
+  if(t>2.0 && !dip.splash2){ dip.splash2=true; SND.play('dipOut'); splash(); }
   M.thick += (M.thickGoal-M.thick)*Math.min(1,dt*3);
   M.dirty=true;
   if(t>3.2){
@@ -746,7 +696,7 @@ function spawnDrips(){
     const p=new THREE.Vector3(M.ud[j*3],M.ud[j*3+1]-.03,M.ud[j*3+2]); jig.localToWorld(p); m.position.copy(p); scene.add(m);
     drips.push({m, v:0, delay:k*.25+Math.random()*.3, life:2}); }
 }
-function updateDrips(dt){ for(let i=drips.length-1;i>=0;i--){ const d=drips[i]; d.life-=dt; if(d.delay>0){ d.delay-=dt; d.m.scale.y=1.6+ (1-d.delay)*.8; continue; } d.v+=7*dt; d.m.position.y-=d.v*dt; if(d.life<=0||d.m.position.y<pot.position.y-.3){ if(d.m.position.y<pot.position.y && !d.plop){ d.plop=1; sfxBloop(700,300,.05,.08);} scene.remove(d.m); d.m.geometry.dispose(); drips.splice(i,1);} } }
+function updateDrips(dt){ for(let i=drips.length-1;i>=0;i--){ const d=drips[i]; d.life-=dt; if(d.delay>0){ d.delay-=dt; d.m.scale.y=1.6+ (1-d.delay)*.8; continue; } d.v+=7*dt; d.m.position.y-=d.v*dt; if(d.life<=0||d.m.position.y<pot.position.y-.3){ if(d.m.position.y<pot.position.y && !d.plop){ d.plop=1; SND.play('drip',{gap:.12,pan:(Math.random()-.5)*.6});} scene.remove(d.m); d.m.geometry.dispose(); drips.splice(i,1);} } }
 
 /* ---------------- UI ---------------- */
 function goStep(n){
@@ -765,9 +715,9 @@ function goStep(n){
   if(n===3){ renderRecipe(); updatePlayUI(); $('#crunchPct').textContent=crunchPercent()+'% crunched'; }
   requestAnimationFrame(layout);
 }
-function next(){ S.maxStep=Math.max(S.maxStep,S.step+1); goStep(S.step+1); sfxTick(); }
+function next(){ S.maxStep=Math.max(S.maxStep,S.step+1); goStep(S.step+1); SND.play('step',{dir:1}); }
 $$('[data-next]').forEach(b=>b.addEventListener('click',next));
-$$('#steps button').forEach(b=>b.addEventListener('click',()=>goStep(+b.dataset.go)));
+$$('#steps button').forEach(b=>b.addEventListener('click',()=>{ const n=+b.dataset.go; if(n!==S.step) SND.play('step',{dir:n>S.step?1:-1}); goStep(n); }));
 
 let hintT=0; function showHint(t){ const h=$('#hint'); h.textContent=t; h.style.opacity=1; clearTimeout(hintT); hintT=setTimeout(hideHint,4500); }
 function hideHint(){ $('#hint').style.opacity=0; }
@@ -775,18 +725,17 @@ function hideHint(){ $('#hint').style.opacity=0; }
 // bases
 $('#bases').innerHTML = BASES.map((b,i)=>`<button class="base" data-i="${i}"><span class="ico">${b.ico}</span>${b.name}</button>`).join('');
 $$('#bases .base').forEach(el=>el.addEventListener('click',()=>{ S.base=+el.dataset.i; S.color=null; S.maxStep=Math.min(S.maxStep,1); rebuild(); syncUI(); goStep(S.step); }));
-$$('#poly button').forEach(el=>el.addEventListener('click',()=>{ S.poly=+el.dataset.v; S.maxStep=Math.min(S.maxStep,1); rebuild(); syncUI(); goStep(S.step); }));
-function rebuild(){ yaw=Math.round(yaw/(Math.PI*2))*Math.PI*2+.35; pitch=.12; idle=2; buildModel(); jiggle(.12); sfxBloop(500,260,.12,.12); }
+function rebuild(){ yaw=Math.round(yaw/(Math.PI*2))*Math.PI*2+.35; pitch=.12; idle=2; buildModel(); jiggle(.12); SND.play('select',{i:S.base}); }
 
 // clay
 $('#fills').innerHTML = FILLS.map((f,i)=>`<button class="fill" data-i="${i}"><span class="ico">${f.ico}</span>${f.name}</button>`).join('');
-$$('#fills .fill').forEach(el=>el.addEventListener('click',()=>{ S.fill=+el.dataset.i; applyClay(); M.dirty=true; jiggle(.06); sfxSquish(); }));
+$$('#fills .fill').forEach(el=>el.addEventListener('click',()=>{ S.fill=+el.dataset.i; applyClay(); M.dirty=true; jiggle(.06); SND.play(FILLS[S.fill].id,{tier:'ui',short:true}); }));
 $('#ratio').addEventListener('input',e=>{ S.ratio=+e.target.value; applyClay(); jiggle(.025); });
 function renderSwatches(){
   const base=BASES[S.base]; const list=[base.color,...SWATCHES.filter(c=>c!==base.color)];
   const cur=S.color||base.color;
   $('#swatches').innerHTML = list.map(c=>`<button class="sw ${c===cur?'on':''}" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('') + `<label class="sw custom ${list.includes(cur)?'':'on'}" title="Custom"><input type="color" id="customCol" value="${cur}"></label>`;
-  $$('#swatches .sw[data-c]').forEach(el=>el.addEventListener('click',()=>{ S.color=el.dataset.c; applyClay(); renderSwatches(); jiggle(.04); sfxTick(); }));
+  $$('#swatches .sw[data-c]').forEach(el=>el.addEventListener('click',()=>{ S.color=el.dataset.c; applyClay(); renderSwatches(); jiggle(.04); SND.play('select',{i:[...el.parentNode.children].indexOf(el)+2}); }));
   $('#customCol').addEventListener('input',e=>{ S.color=e.target.value; applyClay(); $$('#swatches .sw').forEach(s=>s.classList.remove('on')); $('#swatches .custom').classList.add('on'); });
 }
 $$('#face button').forEach(el=>el.addEventListener('click',()=>{ S.face=el.dataset.v; buildFace(); M.dirty=true; syncUI(); sfxTick(); }));
@@ -805,7 +754,6 @@ function updateWaxUI(){
 
 function syncUI(){
   $$('#bases .base').forEach((el,i)=>el.classList.toggle('on',i===S.base));
-  $$('#poly button').forEach((el,i)=>el.classList.toggle('on',i===S.poly));
   $$('#face button').forEach(el=>el.classList.toggle('on',el.dataset.v===S.face));
   $$('#waxes .wax').forEach((el,i)=>el.classList.toggle('on',i===S.wax));
   $('#ratio').value=S.ratio; renderSwatches(); updateTraits(); updateWaxUI();
@@ -828,7 +776,7 @@ $('#shareShot').addEventListener('click',async()=>{
 });
 const LOGO=new Image(); LOGO.src='brand/corchi-logo-256.png';
 function savePhoto(){
-  sfxBloop(1200,900,.1,.08);
+  SND.play('shutter');
   render(); // ensure fresh frame
   const W=1080,H=1350, c=document.createElement('canvas'); c.width=W;c.height=H; const g=c.getContext('2d');
   const bg=g.createLinearGradient(0,0,W,H); bg.addColorStop(0,'#ffe1ec'); bg.addColorStop(.55,'#f3ecff'); bg.addColorStop(1,'#fff0dc'); g.fillStyle=bg; g.fillRect(0,0,W,H);
@@ -839,12 +787,14 @@ function savePhoto(){
   g.drawImage(src,sx,sy,side,side,60,60,W-120,W-120); g.restore();
   g.fillStyle='#3b2a33'; g.font='900 64px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif'; g.fillText('my crispy squishy',72,W+40);
   g.font='700 34px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif'; g.fillStyle='#7a6470';
-  const r=recipeText(); g.fillText(r[0]+' · '+r[2],72,W+100); g.fillText(r[1]+' · '+crunchPercent()+'% crunched',72,W+150);
-  const lg=LOGO.complete&&LOGO.naturalWidth; if(lg) g.drawImage(LOGO,64,H-118,84,84); g.fillStyle='#ff7aa2'; g.font='900 28px ui-rounded, system-ui, sans-serif'; g.fillText('corchi squishy',lg?160:72,H-64);
+  const r=recipeText(); g.fillText(r[0]+' · '+r[2],72,W+100,760); g.fillText(r[1]+' · '+crunchPercent()+'% crunched',72,W+150,760);
+  const lg=LOGO.complete&&LOGO.naturalWidth; if(lg) g.drawImage(LOGO,66,H-104,72,72); g.fillStyle='#ff7aa2'; g.font='900 28px ui-rounded, system-ui, sans-serif'; g.fillText('corchi squishy',lg?150:72,H-58);
+  // QR of the current page, bottom right
+  if(drawQR(g,W-60-132,H-60-132-14,132)){ g.fillStyle='#7a6470'; g.font='800 19px ui-rounded, system-ui, sans-serif'; g.textAlign='center'; g.fillText('scan to make yours',W-60-66,H-30); g.textAlign='left'; }
   c.toBlob(b=>{ shotBlob=b; $('#shot').src=URL.createObjectURL(b); $('#modal').classList.add('on'); },'image/png');
 }
 
-$('#start').addEventListener('click',()=>{ audio(); sfxBloop(500,900,.15,.15); $('#intro').classList.add('gone'); document.body.classList.remove('introOn'); M.thick=M.thickGoal=0; M.dirty=true; S.step=0; goStep(0); jiggle(.1); });
+$('#start').addEventListener('click',()=>{ audio(); SND.play('start'); $('#intro').classList.add('gone'); document.body.classList.remove('introOn'); M.thick=M.thickGoal=0; M.dirty=true; S.step=0; goStep(0); jiggle(.1); });
 
 /* ---------------- layout ---------------- */
 function panelH(){ const p=$('#panel'); return window.innerWidth>=900?0:p.getBoundingClientRect().height; }

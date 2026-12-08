@@ -25,7 +25,7 @@
   .brand .bt{display:flex;flex-direction:column;line-height:1.05}
   .brand .bt b{font-size:16px;font-weight:900;letter-spacing:-.02em}
   .brand .bt small{font-size:11px;font-weight:800;color:var(--ink2);letter-spacing:.02em}
-  .brand .modelink{margin-left:2px}
+  .modelink{pointer-events:auto;text-decoration:none;color:var(--ink2);font-size:12px;font-weight:800;background:rgba(255,255,255,.65);padding:6px 10px;border-radius:99px;margin-left:6px;white-space:nowrap}
   .intro .introLogo{width:92px;height:92px;margin:0 auto 6px;display:block;filter:drop-shadow(0 8px 16px rgba(120,60,90,.2))}
   .intro .poweredby{margin-top:14px;font-size:12px;font-weight:800;color:var(--ink2);letter-spacing:.04em}
   .steps{display:flex;gap:6px;pointer-events:auto}
@@ -121,3 +121,15 @@
   .modal img{width:100%;border-radius:16px;display:block}
   .modal small{display:block;margin:10px 0 2px;color:var(--ink2);font-weight:700;font-size:12px}
   @media (min-width:900px){ .panel{left:auto;right:28px;bottom:28px;width:420px} .card{max-width:none} }
+
+  /* header: keep logo, brand, mode switch and steps on one row on phones */
+  .brand .bt b,.brand .bt small{white-space:nowrap}
+  @media (max-width:430px){
+    .brand{gap:6px}
+    .brand .logo{width:34px;height:34px}
+    .brand .bt b{font-size:14px}
+    .brand .bt small{font-size:10px}
+    .modelink{padding:5px 8px!important;font-size:11px!important;margin-left:2px!important}
+    .steps{gap:4px}
+    .steps button{width:26px;height:26px;font-size:11px}
+  }
