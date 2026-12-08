@@ -101,6 +101,7 @@
 <script type="module">
 import * as SND from './asmr.js';
 import { drawQR } from './share.js';
+import { makeZoom } from './mobile.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
 
@@ -576,10 +577,12 @@ canvas.addEventListener('pointermove', e=>{
     // the sound follows the finger: every ~26 px of travel plays a short grain of the filling, louder when faster
     fingerX=e.clientX; drag.dist+=Math.hypot(dx,dy); const now=performance.now();
     if(drag.dist>26){ const speed=drag.dist/Math.max(16,now-drag.t); sfxSquish(true, clamp(.3+speed*.35,.3,1)); drag.dist=0; drag.t=now; }
-  } else { vYaw = dx*.006; vPitch = dy*.004; yaw+=vYaw; pitch=clamp(pitch+vPitch,-.9,.9); }
+  } else if(ZOOM.pinching){ vYaw=vPitch=0; } else { vYaw = dx*.006; vPitch = dy*.004; yaw+=vYaw; pitch=clamp(pitch+vPitch,-.9,.9); }
 });
 const endDrag=e=>{ if(!drag) return; if(activeDent){ activeDent.held=false; jiggle(.05); if(FILLS[S.fill].sound==='sticky') sfxPeel(FILLS[S.fill].id==='coconut'?.25:.55); } activeDent=null; drag=null; canvas.style.cursor=''; };
 canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
+// pinch on empty space (or wheel) moves the camera closer, within a range that still leaves room to squish
+const ZOOM=makeZoom(canvas,{canPinch:()=>!(drag&&drag.squish),min:.75,max:1.3});
 
 /* jiggle spring */
 let jw=0, jv=0;
@@ -834,7 +837,7 @@ function tick(now){
   pot.position.y += (potGoal-pot.position.y)*Math.min(1,dt*5); if(potGoal<-7 && pot.position.y<-7.5) pot.visible=false;
   if(rip>0){ rip-=dt*1.4; ripple.scale.setScalar(1+(1-rip)*.9); ripple.material.opacity=Math.max(0,rip)*.6; liquid.position.y=-.25+Math.sin(now/60)*.01*rip; }
   // camera
-  camTarget.lerp(camTargetGoal, Math.min(1,dt*4)); camD += (camDist-camD)*Math.min(1,dt*4);
+  camTarget.lerp(camTargetGoal, Math.min(1,dt*4)); camD += (camDist*ZOOM.k-camD)*Math.min(1,dt*4);
   camera.position.set(camTarget.x, camTarget.y+camD*.2, camTarget.z+camD*.98); camera.lookAt(camTarget);
   if(M){ updateDip(dt); updateDents(dt); updateGeometry(); }
   updateFlakes(dt); updateDrips(dt);

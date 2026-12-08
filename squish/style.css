@@ -4,6 +4,9 @@
     --panelH: 300px;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  /* phones: the page never zooms, selects text or pops the long-press menu; only the 3D view zooms */
+  html,body{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+  input,textarea{-webkit-user-select:auto;user-select:auto}
   html,body{margin:0;height:100%;overflow:hidden;font-family:ui-rounded,"SF Pro Rounded","Nunito","Quicksand",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:#fbe7ef}
   body{
     background:
