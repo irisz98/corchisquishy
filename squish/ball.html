@@ -185,7 +185,7 @@ const ACC = [
 ];
 const MAX_SCOOPS = 3, CAPACITY = 100;
 
-const S = { burst:false, pressure:0, blend:0, step:0, maxStep:0, core:true, mixin:'pop', coreColor:'#ffb3c6', fill:2, fillColor:null, clarity:null, shimmer:'none', shimColor:'holo', glitCol:'mix', skin:0, scoops:[], popped:false };
+const S = { burst:false, pressure:0, blend:0, step:0, maxStep:0, core:true, mixin:'pop', coreColor:'#a8e6ff', fill:2, fillColor:'#ffffff', clarity:'clear', shimmer:'none', shimColor:'holo', glitCol:'mix', skin:0, scoops:[], popped:false };
 
 /* ---------------- renderer ---------------- */
 const canvas=$('#c');
@@ -808,7 +808,9 @@ function updateDents(dt){
 function coreCracked(){ return S.burst; }
 function updateBlendUI(){ const m=$('#meter'); if(!m) return; const show=S.step===3&&S.core; m.style.opacity=show?1:0; $('#blendPct').textContent=Math.round(S.blend*100)+'%'; $('#blendPct').textContent = S.burst ? Math.round(S.blend*100)+'%' : Math.round(S.pressure*100)+'%'; $('#blendLbl').textContent= S.burst? (S.blend>=1?'mixed':'mixing') : 'thumbs on the centre to crack'; }
 const oozes=[]; let oozeMat=null;
-function clearOoze(){ oozes.forEach(o=>{ jig.remove(o.m); o.m.geometry.dispose(); o.blob&&jig.remove(o.blob); }); oozes.length=0; }
+// as you knead after the pop, the sauce stops being a lump in the middle: it thins out and breaks into droplets all through the filling
+const DROP_N=140; let drops=null; const drop0=[];
+function clearOoze(){ oozes.forEach(o=>{ jig.remove(o.m); o.m.geometry.dispose(); o.blob&&jig.remove(o.blob); }); oozes.length=0; if(drops){ jig.remove(drops); drops.dispose(); drops=null; } }
 function startOoze(){
   const sc=new THREE.Color(popColor()); const hh={}; sc.getHSL(hh); sc.setHSL((hh.h+.06)%1,1,.58);
   oozeMat=new THREE.MeshPhysicalMaterial({color:sc,emissive:sc,emissiveIntensity:.15,roughness:.06,clearcoat:1,clearcoatRoughness:.03,transparent:true,opacity:.92,sheen:.3});
@@ -817,18 +819,27 @@ function startOoze(){
     const m=new THREE.Mesh(new THREE.BufferGeometry(),oozeMat); m.renderOrder=7; jig.add(m);
     const blob=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),oozeMat); blob.renderOrder=7; jig.add(blob);
     oozes.push({m,blob,dir,side,len:0,max:rnd(.22,.45),wig:rnd(-.5,.5),r:rnd(.085,.13),delay:i*.12}); }
+  drops=new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,8),oozeMat,DROP_N); drops.renderOrder=7; drops.count=0; jig.add(drops); drop0.length=0;
+  for(let i=0;i<DROP_N;i++){ const d=new THREE.Vector3().randomDirection(); drop0.push({from:d.clone().multiplyScalar(CORE_R*rnd(.5,1.1)),to:d.clone().multiplyScalar(Math.cbrt(rnd(.05,1))*FR*.9),r:rnd(.014,.04),k0:rnd(0,.6)}); }
 }
 function updateOoze(dt){
   if(!oozes.length) return;
+  const mix=THREE.MathUtils.smoothstep(S.blend,.12,.8);   // 0 = fresh lump, 1 = fully mixed through
+  oozeMat.opacity=.92-.25*mix;
+  if(drops){ const m=new THREE.Matrix4(), sc=new THREE.Vector3(), q=new THREE.Quaternion(), p=new THREE.Vector3(); let n=0;
+    for(const d of drop0){ const k=clamp((mix-d.k0*.5)/(1-d.k0*.5),0,1); if(k<=0) continue; const e=1-Math.pow(1-k,2);
+      p.lerpVectors(d.from,d.to,e); displaceInto(p.x,p.y,p.z,tv); sc.setScalar(d.r*Math.min(1,k*4)*(1-.35*mix)); m.compose(tv,q,sc); drops.setMatrixAt(n++,m); }
+    drops.count=n; drops.instanceMatrix.needsUpdate=true; if(n) drops.computeBoundingSphere(); }
   for(const o of oozes){
+    const keep=1-mix; o.m.visible=o.blob.visible=keep>.02; if(!o.m.visible) continue;
     if(o.delay>0){ o.delay-=dt; continue; }
     const rate=(.22+.9*squeeze)*(1-o.len/o.max);           // squeezing pushes more sauce out
     o.len=Math.min(o.max,o.len+dt*rate);
     const base=CORE_R*(1+bloom*.12)*(1-.85*S.blend)*.96; const pts=[];
     for(let k=0;k<=8;k++){ const t=k/8, L=base+o.len*t; const p=o.dir.clone().multiplyScalar(L).addScaledVector(o.side,Math.sin(t*2.6)*o.wig*o.len*.35); p.y-=t*t*o.len*.35; // sags under gravity
       displaceInto(p.x,p.y,p.z,tv); pts.push(tv.clone()); }
-    o.m.geometry.dispose(); o.m.geometry=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),16,o.r*(1-.15*S.blend),8,false);
-    const tip=pts[8]; o.blob.position.copy(tip); o.blob.scale.setScalar(o.r*(1.5+.25*Math.sin(performance.now()/200+o.wig*9)));
+    o.m.geometry.dispose(); o.m.geometry=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),16,o.r*keep,8,false);
+    const tip=pts[8]; o.blob.position.copy(tip); o.blob.scale.setScalar(o.r*keep*(1.5+.25*Math.sin(performance.now()/200+o.wig*9)));
   }
 }
 function burst(){
@@ -970,7 +981,8 @@ function tick(now){
 }
 sync(); applyState(); layout(); goStep(0); $('#hint').style.opacity=0;
 // a few bits so the intro ball looks filled
-['glitter','pearl','gear','gummy'].forEach(k=>addScoop(k)); items.forEach(it=>{it.drop=0;it.t=1;it.obj.position.copy(it.p0);});
+// cover ball: a winter snowflake & pearl ball in clear jelly
+S.glitCol='silver'; ['snow','snow','pearl','pearl','glitter'].forEach(k=>addScoop(k)); S.glitCol='mix'; items.forEach(it=>{it.drop=0;it.t=1;it.obj.position.copy(it.p0);});
 skinMat.opacity=.07; knot.visible=true;
 $('#start').addEventListener('click',()=>{ for(let i=S.scoops.length;i>0;i--) removeLastScoop(); renderAcc(); applyState(); },{once:true});
 requestAnimationFrame(tick);

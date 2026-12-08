@@ -226,7 +226,7 @@ const S = {
 /* ---------------- materials ---------------- */
 const clayMat = new THREE.MeshPhysicalMaterial({ vertexColors:true, flatShading:true, roughness:.6, sheen:.5, sheenRoughness:.6, sheenColor:new THREE.Color(0xffffff), bumpMap:grain, bumpScale:.4 });
 const waxUniforms = { uCover:{value:99} };
-const waxMat = new THREE.MeshPhysicalMaterial({ vertexColors:true, flatShading:true, transparent:true, opacity:.4, roughness:.06, metalness:0, clearcoat:1, clearcoatRoughness:.04, ior:1.45, specularIntensity:1, envMapIntensity:2.6, depthWrite:false, side:THREE.DoubleSide });
+const waxMat = new THREE.MeshPhysicalMaterial({ vertexColors:true, flatShading:true, transparent:true, opacity:.94, roughness:.14, metalness:0, clearcoat:1, clearcoatRoughness:.04, sheen:.6, sheenRoughness:.4, sheenColor:new THREE.Color(0xffffff), ior:1.45, specularIntensity:1, envMapIntensity:2.2, depthWrite:false, side:THREE.DoubleSide });
 waxMat.onBeforeCompile = sh => {
   sh.uniforms.uCover = waxUniforms.uCover;
   sh.vertexShader = sh.vertexShader.replace('#include <common>','#include <common>\nvarying float vLY;').replace('#include <begin_vertex>','#include <begin_vertex>\nvLY = position.y;');
@@ -235,13 +235,10 @@ waxMat.onBeforeCompile = sh => {
 const faceMat = new THREE.MeshStandardMaterial({color:0x3a2630, roughness:.4});
 const blushMat = new THREE.MeshStandardMaterial({color:0xff7f9f, roughness:.8, transparent:true, opacity:.55});
 
+// Real crispy-squishy wax: a milky, satin-glossy shell you can't see through; the clay shows once it cracks off
 const WAXES = [
-  {name:'Clear', color:'#ffffff', op:.28, css:'radial-gradient(circle at 35% 30%,#fff,#eef6ff 60%,#d9e8f7)'},
-  {name:'Milky', color:'#fff7ef', op:.62, css:'radial-gradient(circle at 35% 30%,#fff,#fff6ec 60%,#f0e2d3)'},
-  {name:'Honey', color:'#ffc45e', op:.42, css:'radial-gradient(circle at 35% 30%,#fff3c9,#ffcf6e 60%,#e9a83a)'},
-  {name:'Rosé',  color:'#ff9fbd', op:.4,  css:'radial-gradient(circle at 35% 30%,#ffe7ef,#ffb3c9 60%,#f68aac)'},
-  {name:'Lilac', color:'#c9b2ff', op:.4,  css:'radial-gradient(circle at 35% 30%,#f2ecff,#d2c0ff 60%,#ad92f2)'},
-  {name:'Glitter',color:'#fffaf5', op:.3, glitter:true, css:'radial-gradient(circle at 30% 30%,#fff 0 6%,transparent 7%),radial-gradient(circle at 65% 55%,#fff 0 5%,transparent 6%),radial-gradient(circle at 40% 70%,#ffe6f3 0 5%,transparent 6%),conic-gradient(#ffd1e3,#d8ccff,#c9f1ff,#fff1b8,#ffd1e3)'},
+  {name:'Milky', color:'#fff8ec', op:.94, css:'radial-gradient(circle at 35% 30%,#fff,#fff8ef 60%,#efe3d4)'},
+  {name:'Glitter',color:'#fff8f0', op:.92, glitter:true, css:'radial-gradient(circle at 30% 30%,#fff 0 6%,transparent 7%),radial-gradient(circle at 65% 55%,#fff 0 5%,transparent 6%),radial-gradient(circle at 40% 70%,#ffe6f3 0 5%,transparent 6%),conic-gradient(#ffd1e3,#d8ccff,#c9f1ff,#fff1b8,#ffd1e3)'},
 ];
 const SWATCHES = ['#ffb3c6','#ff4f6d','#ffbe98','#ffe8a3','#bfe0a8','#a8f0d8','#b8dcff','#cdb8ff','#fff4e6','#9c6b53','#3b3b48'];
 
@@ -467,12 +464,12 @@ function updateGeometry(force){
       let cx=0,cy=0,cz=0;
       for(let k=0;k<3;k++){ const i=f*3+k,j=uid[i]; const x=ud[j*3]+un[j*3]*t, y=ud[j*3+1]+un[j*3+1]*t, z=ud[j*3+2]+un[j*3+2]*t; sp[i*3]=x;sp[i*3+1]=y;sp[i*3+2]=z; cx+=x;cy+=y;cz+=z; }
       cx/=3;cy/=3;cz/=3;
-      const shrink = gone?0: 1 - cr*(.1+.08*M.jit[f]);
+      const shrink = gone?0: 1 - cr*(.16+.1*M.jit[f]);   // crazed wax separates into chips, with clay showing in the cracks
       const lift = cr*.012*(.5+M.jit[f]);
       const j0=uid[f*3];
       for(let k=0;k<3;k++){ const i=f*3+k;
         sp[i*3]=cx+(sp[i*3]-cx)*shrink+un[j0*3]*lift; sp[i*3+1]=cy+(sp[i*3+1]-cy)*shrink+un[j0*3+1]*lift; sp[i*3+2]=cz+(sp[i*3+2]-cz)*shrink+un[j0*3+2]*lift;
-        const w = Math.min(1,cr*.75);
+        const w = Math.min(.5,cr*.4);
         sc[i*3]=lerp(wc.r,white.r,w); sc[i*3+1]=lerp(wc.g,white.g,w); sc[i*3+2]=lerp(wc.b,white.b,w);
       }
     }
@@ -677,7 +674,7 @@ function updateDip(dt){
     if(dip.layer===1){ M.crack.fill(0); M.gone.fill(0); M.goneCount=0; }
     if(dip.layer>1){ M.crack.fill(0); M.gone.fill(0); M.goneCount=0; M.thickGoal = .028 + (dip.layer-1)*.02; }
     M.glitter.visible = !!WAXES[S.wax].glitter;
-    M.shell.material.opacity = Math.min(.85, WAXES[S.wax].op + (dip.layer-1)*.07);
+    M.shell.material.opacity = Math.min(.97, WAXES[S.wax].op + (dip.layer-1)*.03);
   }
   if(t>2.0 && !dip.splash2){ dip.splash2=true; SND.play('dipOut'); splash(); }
   M.thick += (M.thickGoal-M.thick)*Math.min(1,dt*3);
@@ -738,14 +735,14 @@ function renderSwatches(){
   const base=BASES[S.base]; const list=[base.color,...SWATCHES.filter(c=>c!==base.color)];
   const cur=S.color||base.color;
   $('#swatches').innerHTML = list.map(c=>`<button class="sw ${c===cur?'on':''}" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('') + `<label class="sw custom ${list.includes(cur)?'':'on'}" title="Custom"><input type="color" id="customCol" value="${cur}"></label>`;
-  $$('#swatches .sw[data-c]').forEach(el=>el.addEventListener('click',()=>{ S.color=el.dataset.c; applyClay(); renderSwatches(); jiggle(.04); SND.play('select',{i:[...el.parentNode.children].indexOf(el)+2}); }));
+  $$('#swatches .sw[data-c]').forEach(el=>el.addEventListener('click',()=>{ const idx=[...el.parentNode.children].indexOf(el); S.color=el.dataset.c; applyClay(); renderSwatches(); jiggle(.04); SND.play('select',{i:idx+2}); }));
   $('#customCol').addEventListener('input',e=>{ S.color=e.target.value; applyClay(); $$('#swatches .sw').forEach(s=>s.classList.remove('on')); $('#swatches .custom').classList.add('on'); });
 }
 $$('#face button').forEach(el=>el.addEventListener('click',()=>{ S.face=el.dataset.v; buildFace(); M.dirty=true; syncUI(); sfxTick(); }));
 
 // wax
 $('#waxes').innerHTML = WAXES.map((w,i)=>`<button class="wax" data-i="${i}"><i style="background:${w.css}"></i>${w.name}</button>`).join('');
-$$('#waxes .wax').forEach(el=>el.addEventListener('click',()=>{ if(S.dipping) return; S.wax=+el.dataset.i; liquidMat.color.set(WAXES[S.wax].color); if(M.thick>0){ M.dirty=true; M.glitter.visible=!!WAXES[S.wax].glitter; waxMat.opacity=Math.min(.85,WAXES[S.wax].op+(S.layers-1)*.07);} syncUI(); sfxTick(); }));
+$$('#waxes .wax').forEach(el=>el.addEventListener('click',()=>{ if(S.dipping) return; S.wax=+el.dataset.i; liquidMat.color.set(WAXES[S.wax].color); if(M.thick>0){ M.dirty=true; M.glitter.visible=!!WAXES[S.wax].glitter; waxMat.opacity=Math.min(.97,WAXES[S.wax].op+(S.layers-1)*.03);} syncUI(); sfxTick(); }));
 $('#dipBtn').addEventListener('click',startDip);
 function updateWaxUI(){
   $$('#layers span').forEach((s,i)=>s.classList.toggle('on',i<S.layers));
