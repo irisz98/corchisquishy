@@ -218,7 +218,8 @@ const ACC = [
   {id:'button',  name:'Buttons', e:'🔘', clicky:true, cat:['clicky']},
 ];
 // spoon sizes for clicky bits: pieces per scoop and how much room they take
-const SPOONS={ s:{label:'S', n:10, cost:3}, m:{label:'M', n:18, cost:5}, l:{label:'L', n:30, cost:8} };
+// real scale: pieces are ~1 cm in a 6.5 cm ball, so three big spoons fill it (that's how clicky balls look)
+const SPOONS={ s:{label:'S', n:5, cost:12}, m:{label:'M', n:10, cost:22}, l:{label:'L', n:16, cost:33} };
 const CLICKY_MAX=5;
 const CLICKY_COLS=[
   {id:'macaron',name:'Macaron mix', cols:['#ffb3c7','#b8dcff','#c9f2d9','#fff0a8','#dccbff','#ffd2b0'], css:'conic-gradient(#ffb3c7,#fff0a8,#c9f2d9,#b8dcff,#dccbff,#ffb3c7)'},
@@ -530,7 +531,7 @@ const CLICKY_MAT={
   softtube:new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.35,transparent:true,opacity:.92,clearcoat:.6,emissive:0xffffff,emissiveIntensity:.06,side:THREE.DoubleSide}),
   button:new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.28,clearcoat:1,clearcoatRoughness:.1,emissive:0xffffff,emissiveIntensity:.06}),
 };
-const CLICKY_SIZE={brick:[.07,.09], petal:[.075,.095], magic:[.07,.09], softtube:[.065,.085], button:[.07,.095]};
+const CLICKY_SIZE={brick:[.33,.37], petal:[.34,.38], magic:[.31,.35], softtube:[.34,.38], button:[.3,.34]};
 // sequin / glitter flakes: little flat hexagons, metallic and iridescent, so they flash as the ball turns
 const FLAKE_GEO=new THREE.CircleGeometry(1,6);
 const FLAKE_MAT=new THREE.MeshPhysicalMaterial({color:0xffffff,metalness:.45,roughness:.12,iridescence:1,iridescenceIOR:1.8,iridescenceThicknessRange:[200,700],side:THREE.DoubleSide,emissive:0xffffff,emissiveIntensity:.18,envMapIntensity:2.2});
@@ -577,11 +578,19 @@ function addScoop(kind){
   if(A.clicky){
     const N=SPOONS[S.spoon].n, cols=CLICKY_COLS.find(c=>c.id===(S.itemCol[kind]||'macaron')).cols, [s0,s1]=CLICKY_SIZE[kind];
     const mesh=new THREE.InstancedMesh(CLICKY_GEO[kind],CLICKY_MAT[kind],N); const p0=[], q=[], sc=[];
-    for(let i=0;i<N;i++){ const surf=Math.random()<.3; const v=surf? new THREE.Vector3().randomDirection().multiplyScalar(R*.93) : new THREE.Vector3().randomDirection().multiplyScalar(Math.cbrt(rnd(.05,1))*FR*.9);
-      if(!surf && v.length()<minR) v.setLength(minR+rnd(0,.15));
-      p0.push(v); q.push(surf? faceOut(v,rnd(0,6.3)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(-.6,.6),rnd(-.6,.6),0))) : new THREE.Quaternion().random()); sc.push(rnd(s0,s1));
+    // pack the pieces: each one looks for a free spot among the bits already in the ball
+    const others=[]; for(const g of glitterPts) if(g.clicky) for(let i=0;i<g.p0.length;i++) others.push([g.p0[i],g.sc[i]]);
+    for(const it of items) others.push([it.p0,it.rad*2]);
+    const rad=[]; for(let i=0;i<N;i++){ const s=rnd(s0,s1), half=s*.5;
+      let best=null, bestGap=-1e9;
+      for(let t=0;t<40;t++){ const surf=Math.random()<.4;
+        const v=surf? new THREE.Vector3().randomDirection().multiplyScalar(R*.95-half*.55) : new THREE.Vector3().randomDirection().multiplyScalar(Math.max(minR+half*.6, Math.cbrt(rnd(.02,1))*(R*.95-half)));
+        let gap=1e9; for(const [o,os] of others) gap=Math.min(gap, v.distanceTo(o)-(s+os)*.42);
+        if(gap>bestGap){ bestGap=gap; best={v,surf}; } if(gap>0) break; }
+      const {v,surf}=best; others.push([v,s]);
+      p0.push(v); q.push(surf? faceOut(v,rnd(0,6.3)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(-.5,.5),rnd(-.5,.5),0))) : new THREE.Quaternion().random()); sc.push(s); rad.push(half*(surf?.55:1));
       mesh.setColorAt(i,new THREE.Color(pick(cols))); }
-    mesh.instanceColor.needsUpdate=true; mesh.renderOrder=8; accGroup.add(mesh); glitterPts.push({mesh,p0,q,sc,scoop:scoopId,born:performance.now(),clicky:kind});
+    mesh.instanceColor.needsUpdate=true; mesh.renderOrder=8; accGroup.add(mesh); glitterPts.push({mesh,p0,q,sc,rad,scoop:scoopId,born:performance.now(),clicky:kind});
   } else if(kind==='glitter'){
     const mesh=new THREE.InstancedMesh(FLAKE_GEO,FLAKE_MAT,A.n); const p0=[], q=[], sc=[]; const gc=glitterCols();
     for(let i=0;i<A.n;i++){ const surf=Math.random()<.35; const v=surf? new THREE.Vector3().randomDirection().multiplyScalar(SURFACE_R) : new THREE.Vector3().randomDirection().multiplyScalar(Math.cbrt(rnd(.03,1))*FR*.93);
@@ -633,7 +642,7 @@ function updateGeometry(){
     for(let i=0;i<ICE_N;i++){ const it=ice0[i]; displaceInto(it.p.x,it.p.y,it.p.z,tv); sc.setScalar(it.s); m.compose(tv,it.q,sc); iceMesh.setMatrixAt(i,m); }
     iceMesh.instanceMatrix.needsUpdate=true; }
   { const m=new THREE.Matrix4(), sc=new THREE.Vector3();
-    for(const g of glitterPts){ for(let i=0;i<g.p0.length;i++){ const p=g.p0[i]; displaceInto(p.x,p.y,p.z,tv); sc.setScalar(g.sc[i]*Math.min(1,(performance.now()-g.born)/400)); m.compose(tv,g.q[i],sc); g.mesh.setMatrixAt(i,m); } g.mesh.instanceMatrix.needsUpdate=true; g.mesh.computeBoundingSphere(); }
+    for(const g of glitterPts){ for(let i=0;i<g.p0.length;i++){ const p=g.p0[i]; displaceInto(p.x,p.y,p.z,tv); if(g.rad) clampIn(p,tv,g.rad[i]); sc.setScalar(g.sc[i]*Math.min(1,(performance.now()-g.born)/400)); m.compose(tv,g.q[i],sc); g.mesh.setMatrixAt(i,m); } g.mesh.instanceMatrix.needsUpdate=true; g.mesh.computeBoundingSphere(); }
     if(bubMesh.count){ const qi=new THREE.Quaternion(); for(let i=0;i<bubMesh.count;i++){ const b=bub0[i]; displaceInto(b.p.x,b.p.y,b.p.z,tv); sc.setScalar(b.s); m.compose(tv,qi,sc); bubMesh.setMatrixAt(i,m); } bubMesh.instanceMatrix.needsUpdate=true; bubMesh.computeBoundingSphere(); }
     if(fgPts.visible){ for(let i=0;i<FG_N;i++){ const p=fg0[i]; displaceInto(p.x,p.y,p.z,tv); fgPos[i*3]=tv.x; fgPos[i*3+1]=tv.y; fgPos[i*3+2]=tv.z; } fgGeo.attributes.position.needsUpdate=true; fgGeo.computeBoundingSphere(); } }
   for(const s of splats){ displaceInto(s.p.x,s.p.y,s.p.z,tv); s.m.position.copy(tv); }
@@ -642,6 +651,8 @@ function updateGeometry(){
 // against where the (dented) skin actually is, and push it back in, killing the outward speed.
 const _n=new THREE.Vector3(), _sk=new THREE.Vector3(), _kq=new THREE.Vector3(), _ax=new THREE.Vector3(), _ay=new THREE.Vector3(), _rim=new THREE.Vector3();
 const RIM=[[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,-.7],[.7,-.7],[-.7,.7]];
+const _cs=new THREE.Vector3(), _cn=new THREE.Vector3();
+function clampIn(p,tv,reach){ skinAt(p,_cs); const m=_cs.length(); _cn.copy(_cs).divideScalar(m); const over=tv.dot(_cn)-(m-reach-.02); if(over>0) tv.addScaledVector(_cn,-over); }
 function skinAt(dir,out){ _kq.copy(dir).setLength(R); return displaceInto(_kq.x,_kq.y,_kq.z,out,true); }
 function keepInside(it){
   const cur=it.obj.position, gap=.025;
