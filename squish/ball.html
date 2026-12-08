@@ -252,7 +252,9 @@ function burstShell(){
     shards.push({m,p:c.clone(),goal:c.clone().setLength(dist),t:0,spin:new THREE.Vector3(rnd(-6,6),rnd(-6,6),rnd(-6,6))});
   }
 }
-function resetCore(){ S.burst=false; S.pressure=0; waxShell.visible=S.core; shards.forEach(s=>{ jig.remove(s.m); s.m.geometry.dispose(); }); shards.length=0; }
+let bloom=0,bloomV=0; const coreLump=new Float32Array(1000).map(()=>Math.random());
+function resetCore(){ bloom=0; bloomV=0; clearOoze(); S.burst=false; S.pressure=0; waxShell.visible=S.core; shards.forEach(s=>{ jig.remove(s.m); s.m.geometry.dispose(); }); shards.length=0; }
+function updateBloom(dt){ if(!S.burst) return; const target=.55; bloomV+=(-60*(bloom-target)-7*bloomV)*dt; bloom+=bloomV*dt; core.scale.setScalar(Math.max(.02,(1+bloom*.12)*(1-.85*S.blend))); dirty=true; }
 function updateShards(dt){ for(const s of shards){ if(s.t<1){ s.t=Math.min(1,s.t+dt*1.4); const e=1-Math.pow(1-s.t,4); s.p.lerp(s.goal,e*.25); s.m.rotation.x+=s.spin.x*dt*(1-s.t); s.m.rotation.y+=s.spin.y*dt*(1-s.t); }
   displaceInto(s.p.x,s.p.y,s.p.z,tv); s.m.position.copy(tv); } }
 const coreCrack=new Float32Array(core0.length/9);
@@ -379,6 +381,7 @@ function updateGeometry(){
     for(let f=0;f<coreCrack.length;f++){ // crumbly: cracked faces split apart a little
       let cx=0,cy=0,cz=0; for(let k=0;k<3;k++){ const i=(f*3+k)*3; if(S.burst) displaceInto(core0[i],core0[i+1],core0[i+2],tv); else tv.set(core0[i],core0[i+1],core0[i+2]); cp[i]=tv.x;cp[i+1]=tv.y;cp[i+2]=tv.z; cx+=tv.x;cy+=tv.y;cz+=tv.z; }
       cx/=3;cy/=3;cz/=3; const s=1-coreCrack[f]*.14;
+      if(S.burst && bloom>0){ const L=Math.hypot(cx,cy,cz)||1; const lump=bloom*(.35+.9*coreLump[f%1000])*.18; for(let k=0;k<3;k++){ const i=(f*3+k)*3; cp[i]+=cx/L*lump; cp[i+1]+=cy/L*lump; cp[i+2]+=cz/L*lump; } cx+=cx/L*bloom*.1; cy+=cy/L*bloom*.1; cz+=cz/L*bloom*.1; }
       for(let k=0;k<3;k++){ const i=(f*3+k)*3; cp[i]=cx+(cp[i]-cx)*s; cp[i+1]=cy+(cp[i+1]-cy)*s; cp[i+2]=cz+(cp[i+2]-cz)*s; } }
     coreGeo.attributes.position.needsUpdate=true; coreGeo.computeVertexNormals(); }
   if(iceMesh.visible){ const m=new THREE.Matrix4(), sc=new THREE.Vector3();
@@ -434,7 +437,7 @@ function updateFillLook(){
   }
   fillGeo.attributes.color.needsUpdate=true;
   fillMat.opacity=lerp(F.op,.8,b); fillMat.roughness=lerp(F.rough,.45,b);
-  core.scale.setScalar(Math.max(.02,1-.85*b)); core.visible=S.core && b<.98;
+  core.scale.setScalar(Math.max(.02,(1+bloom*.12)*(1-.85*b))); core.visible=S.core && b<.98;
   iceMesh.visible = F.id==='slush' && b<.9;
 }
 
@@ -547,6 +550,13 @@ function sfxBloop(f0=420,f1=140,vol=.25,d=.22){ const ac=audio(); if(!ac) return
 function sfxSticky(peel=false){ const ac=audio(); if(!ac) return; const now=ac.currentTime; const d=peel?.32:.5;
   const bp=biq('bandpass',peel?700:450,1.6); bp.frequency.linearRampToValueAtTime(peel?1400:800,now+d);
   play(noiseBuf(d,t=>{ const env=Math.sin(Math.PI*t/d); return ((Math.random()<(peel?.006:.0035)?(Math.random()*2-1):0)+(Math.random()*2-1)*.06)*env; }),[bp,biq('lowpass',1800)],.12); }
+function sfxKnead(){ // soft wet clay folding: low "smoosh" + a few tacky clicks
+  const ac=audio(); if(!ac) return; const now=ac.currentTime; const d=.42;
+  const lp=biq('lowpass',260,.9); lp.frequency.setValueAtTime(220,now); lp.frequency.linearRampToValueAtTime(520,now+d*.45); lp.frequency.linearRampToValueAtTime(180,now+d);
+  play(noiseBuf(d,t=>(Math.random()*2-1)*Math.pow(Math.sin(Math.PI*t/d),1.5)),[lp],.55);
+  const bp=biq('bandpass',900,2.2); play(noiseBuf(d,t=>(Math.random()<.004?(Math.random()*2-1):0)*Math.sin(Math.PI*t/d)),[bp],.35);
+  const o=ac.createOscillator(); o.frequency.setValueAtTime(95,now); o.frequency.exponentialRampToValueAtTime(60,now+.18); const g=ac.createGain(); g.gain.setValueAtTime(.0001,now); g.gain.exponentialRampToValueAtTime(.12,now+.03); g.gain.exponentialRampToValueAtTime(.0001,now+.22); o.connect(g).connect(OUT()); o.start(now); o.stop(now+.25);
+}
 function sfxTick(){ sfxBloop(900,600,.08,.06); }
 function sfxSqueeze(){ const ac=audio(); if(!ac) return; const now=ac.currentTime; const F=currentFill();
   if(F.id==='vaseline'){ sfxSticky(); }
@@ -597,7 +607,7 @@ const end=e=>{ if(presses.delete(e.pointerId) && !holding()){ jv+=.6; if(current
 canvas.addEventListener('pointerup',end); canvas.addEventListener('pointercancel',end);
 
 let jw=0,jv=0,squash=0;
-let coreCool=0;
+let coreCool=0, kneadT=0;
 function updateDents(dt){
   const F=currentFill(); let deepest=0;
   const held=holding();
@@ -608,6 +618,7 @@ function updateDents(dt){
   // once the crispy core has cracked, each squeeze kneads clay and filling together
   if(S.core && held && squeeze>.45 && coreCracked() && S.blend<1){
     const before=S.blend; S.blend=Math.min(1,S.blend+dt*.09*squeeze); updateFillLook(); updateBlendUI();
+    kneadT-=dt; if(kneadT<=0){ kneadT=rnd(.32,.5); sfxKnead(); }
     for(const [th,msg] of [[.25,'marbling…'],[.6,'almost blended'],[1,'all mixed! ✨']]) if(before<th && S.blend>=th) popText(msg);
   }
   for(const hd of handDents) if(!dents.includes(hd)) dents.push(hd);
@@ -627,7 +638,7 @@ function updateDents(dt){
     else { S.pressure=Math.max(0,S.pressure-dt*.5); waxShell.scale.setScalar(1); }
     updateBlendUI();
     if(S.pressure>=1){ // the burst moment
-      S.burst=true; burstShell(); sfxCrack(1); setTimeout(()=>sfxCrack(.9),70); setTimeout(()=>sfxCrack(.7),160); sfxBloop(260,90,.3,.25);
+      S.burst=true; bloomV=9; burstShell(); sfxCrack(1); setTimeout(()=>sfxCrack(.9),70); setTimeout(()=>sfxCrack(.7),160); sfxBloop(260,90,.3,.25);
       if(navigator.vibrate) navigator.vibrate([30,30,60]); popText('CRACK! 💥'); jv+=1.4;
       for(let f=0;f<coreCrack.length;f++) coreCrack[f]=rnd(.2,.7); paintCore(); dirty=true;
       if(S.mixin==='perlite') sfxSand();
@@ -637,8 +648,32 @@ function updateDents(dt){
 }
 function coreCracked(){ return S.burst; }
 function updateBlendUI(){ const m=$('#meter'); if(!m) return; const show=S.step===3&&S.core; m.style.opacity=show?1:0; $('#blendPct').textContent=Math.round(S.blend*100)+'%'; $('#blendPct').textContent = S.burst ? Math.round(S.blend*100)+'%' : Math.round(S.pressure*100)+'%'; $('#blendLbl').textContent= S.burst? (S.blend>=1?'mixed':'mixing') : 'thumbs on the centre to crack'; }
+const oozes=[]; let oozeMat=null;
+function clearOoze(){ oozes.forEach(o=>{ jig.remove(o.m); o.m.geometry.dispose(); o.blob&&jig.remove(o.blob); }); oozes.length=0; }
+function startOoze(){
+  const sc=new THREE.Color(popColor()); const hh={}; sc.getHSL(hh); sc.setHSL((hh.h+.06)%1,1,.58);
+  oozeMat=new THREE.MeshPhysicalMaterial({color:sc,emissive:sc,emissiveIntensity:.15,roughness:.06,clearcoat:1,clearcoatRoughness:.03,transparent:true,opacity:.92,sheen:.3});
+  for(let i=0;i<7;i++){ const dir=new THREE.Vector3().randomDirection(); if(dir.z<-.2) dir.z*=-1; // favour the visible side
+    const side=new THREE.Vector3().randomDirection().cross(dir).normalize();
+    const m=new THREE.Mesh(new THREE.BufferGeometry(),oozeMat); m.renderOrder=7; jig.add(m);
+    const blob=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),oozeMat); blob.renderOrder=7; jig.add(blob);
+    oozes.push({m,blob,dir,side,len:0,max:rnd(.22,.45),wig:rnd(-.5,.5),r:rnd(.085,.13),delay:i*.12}); }
+}
+function updateOoze(dt){
+  if(!oozes.length) return;
+  for(const o of oozes){
+    if(o.delay>0){ o.delay-=dt; continue; }
+    const rate=(.22+.9*squeeze)*(1-o.len/o.max);           // squeezing pushes more sauce out
+    o.len=Math.min(o.max,o.len+dt*rate);
+    const base=CORE_R*(1+bloom*.12)*(1-.85*S.blend)*.96; const pts=[];
+    for(let k=0;k<=8;k++){ const t=k/8, L=base+o.len*t; const p=o.dir.clone().multiplyScalar(L).addScaledVector(o.side,Math.sin(t*2.6)*o.wig*o.len*.35); p.y-=t*t*o.len*.35; // sags under gravity
+      displaceInto(p.x,p.y,p.z,tv); pts.push(tv.clone()); }
+    o.m.geometry.dispose(); o.m.geometry=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),16,o.r*(1-.15*S.blend),8,false);
+    const tip=pts[8]; o.blob.position.copy(tip); o.blob.scale.setScalar(o.r*(1.5+.25*Math.sin(performance.now()/200+o.wig*9)));
+  }
+}
 function burst(){
-  S.popped=true; sfxBloop(220,90,.4,.35); setTimeout(()=>sfxBloop(600,200,.2,.2),80); popText('POP! 💥');
+  S.popped=true; startOoze(); sfxBloop(220,90,.4,.35); setTimeout(()=>sfxBloop(600,200,.2,.2),80); popText('POP! 💥');
   const c=new THREE.Color(popColor());
   const m=new THREE.MeshPhysicalMaterial({color:c,transparent:true,opacity:.8,roughness:.1,clearcoat:1});
   for(let i=0;i<46;i++){ const dir=new THREE.Vector3().randomDirection(); const s=new THREE.Mesh(new THREE.SphereGeometry(rnd(.025,.05),10,8),m); s.renderOrder=4; splatGroup.add(s);
@@ -757,7 +792,7 @@ function tick(now){
   jv+=(-120*jw-8*jv)*dt; jw+=jv*dt*.06; jig.scale.set(1-jw*.5,1+jw,1-jw*.5); updateSquash(); updateHands(dt);
   camD+=(camDist-camD)*Math.min(1,dt*4); camera.position.set(0,camD*.2,camD*.98); camera.lookAt(0,0,0);
   glitterUniforms.uTime.value=now/1000; glitterUniforms.uSize.value=75*renderer.getPixelRatio();
-  updateDents(dt); updateShards(dt); updateSplats(dt); updateItems(dt); updateGeometry();
+  updateDents(dt); updateShards(dt); updateBloom(dt); updateOoze(dt); updateSplats(dt); updateItems(dt); updateGeometry();
   renderer.render(scene,camera); requestAnimationFrame(tick);
 }
 sync(); applyState(); layout(); goStep(0); $('#hint').style.opacity=0;
