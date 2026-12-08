@@ -128,9 +128,9 @@ const CORE_R = .48;
 const PASTEL = ['#ff8fb1','#ffc078','#fff07a','#9fe89a','#6fe3f5','#7fb2ff','#a993ff','#ff9cf0','#ffffff'];
 const CORE_SW = ['#ffb3c6','#ff8fab','#ffd6a5','#fff1a8','#bfe0a8','#a8e6ff','#cdb8ff','#fff4e6'];
 const FILLS = [
-  {id:'vaseline', name:'Vaseline', ico:'🫙', color:'#fff2c2', op:.3, rough:.04, traits:['ultra glossy','slow & gooey','squelchy'], swatches:['#fff2c2','#ffe0ec','#e0f0ff','#ffffff'], depth:.5, rise:1.1},
-  {id:'slush', name:'Slushie', ico:'🍧', color:'#bfe3ff', op:.5, rough:.45, traits:['frosty & icy','crunchy squeeze','cold-looking'], swatches:['#bfe3ff','#ffc4dc','#d7c6ff','#c9f5d9','#fff1b5'], depth:.38, rise:2.2},
-  {id:'slime', name:'Slime', ico:'🫧', color:'#ff9ecb', op:.66, rough:.08, traits:['stretchy','bouncy rebound','poppy sounds'], swatches:['#ff9ecb','#b49bff','#7fd6ff','#8ff0c0','#ffd36e','#ff7a7a'], depth:.46, rise:3.2},
+  {id:'vaseline', name:'Vaseline', ico:'🫙', color:'#fff2c2', op:.3, rough:.04, traits:['ultra glossy','slow & gooey','squelchy'], swatches:['#fff2c2','#ffe0ec','#e0f0ff','#ffffff'], depth:.5, rise:1.1, stretch:.55},
+  {id:'slush', name:'Slushie', ico:'🍧', color:'#bfe3ff', op:.5, rough:.45, traits:['frosty & icy','crunchy squeeze','cold-looking'], swatches:['#bfe3ff','#ffc4dc','#d7c6ff','#c9f5d9','#fff1b5'], depth:.38, rise:2.2, stretch:.3},
+  {id:'slime', name:'Slime', ico:'🫧', color:'#ff9ecb', op:.66, rough:.08, traits:['stretchy','bouncy rebound','poppy sounds'], swatches:['#ff9ecb','#b49bff','#7fd6ff','#8ff0c0','#ffd36e','#ff7a7a'], depth:.46, rise:3.2, stretch:1},
 ];
 const SKINS = [
   {name:'Clear', color:'#ffffff', op:.1},
@@ -190,7 +190,7 @@ const fold={amt:0,fwd:new THREE.Vector3(0,0,1),side:new THREE.Vector3(1,0,0),up:
 function displaceInto(x,y,z,out,isSkin){
   const L=Math.hypot(x,y,z)||1e-6; const k=R/L; const qx=x*k,qy=y*k,qz=z*k; const depthScale=Math.pow(Math.min(1,L/R),1.3);
   let ox=0,oy=0,oz=0;
-  for(const d of dents){ if(d.depth<1e-4) continue;
+  for(const d of dents){ if(Math.abs(d.depth)<1e-4) continue;
     const dx=qx-d.c.x,dy=qy-d.c.y,dz=qz-d.c.z, r2=dx*dx+dy*dy+dz*dz;
     const sg=d.sig||SIG; const g=Math.exp(-r2/(2*sg*sg)), g2=Math.exp(-r2/(2*(sg*2.2)**2)); const ring=Math.max(0,g2-g)*(d.bulge||.45);
     const nx=x/L,ny=y/L,nz=z/L;
@@ -462,14 +462,14 @@ function buildHand(side){
     for(let k=0;k<=6;k++){ const th=-.25+f.len*k/6; pts.push(new THREE.Vector3(side*Math.cos(th)*rr*(k===0?1.12:1), f.y*(1-.08*k/6), -Math.sin(th)*rr-(k===0?.25:0))); }
     const t=tube(pts,f.r,handSkin); add(t.m); (H.fingerDirs=H.fingerDirs||[]).push(pts[3].clone().normalize(), pts[5].clone().normalize());
     const tip=pts[6]; const cap=add(new THREE.Mesh(new THREE.SphereGeometry(f.r,14,10),handSkin)); cap.position.copy(tip);
-    const nail=add(new THREE.Mesh(new THREE.SphereGeometry(f.r*.78,14,10),nailMat)); nail.scale.set(.5,.95,1.15);
+    const nail=add(new THREE.Mesh(new THREE.SphereGeometry(f.r*.78,14,10),nailMat)); nail.scale.set(.5,.95,1.15); nail.visible=false;
     const out=tip.clone().setY(0).normalize(); nail.position.copy(tip).addScaledVector(out,f.r*.55); nail.lookAt(nail.position.clone().add(out));
   }
   // thumb rests on the front of the ball
   const tp=[new THREE.Vector3(side*(R+.55),-.55,-.05),new THREE.Vector3(side*(R+.38),-.35,.42),new THREE.Vector3(side*(R*.98),-.2,R*.55+.22),new THREE.Vector3(side*(R*.78),-.08,R*.72+.24)];
   const tpPress=[tp[0].clone(),new THREE.Vector3(side*(R*.85),-.95,.8),new THREE.Vector3(side*.42,-.55,R+.28),new THREE.Vector3(side*.17,-.08,R+.24)];
   H.thumb={rest:tp,press:tpPress,mesh:add(tube(tp,.25,handSkin).m),cap:add(new THREE.Mesh(new THREE.SphereGeometry(.25,14,10),handSkin)),nail:add(new THREE.Mesh(new THREE.SphereGeometry(.2,14,10),nailMat)),t:-1};
-  H.thumb.cap.position.copy(tp[3]); H.thumb.nail.scale.set(.82,1.05,.38);
+  H.thumb.cap.position.copy(tp[3]); H.thumb.nail.scale.set(.82,1.05,.38); H.thumb.nail.visible=false;
   H.thumbDir=tp[3].clone().normalize();
   // wrist, forearm and a knit sleeve heading off-screen
   const arm=add(new THREE.Mesh(new THREE.CapsuleGeometry(.5,2.2,8,18),handSkin)); arm.position.set(side*(R+1.25),-1.55,-.6); arm.rotation.z=side*.62;
@@ -500,7 +500,7 @@ function updateHands(dt){
     H.angle+=angDiff(H.angle,H.target)*Math.min(1,dt*7);
     const rot=H.angle-(H.side>0?0:Math.PI);
     const dx=Math.cos(H.angle), dy=Math.sin(H.angle);
-    const away=(1-handsIn)*4.5, push=squeeze*.36*(1-thumbMode*.7);
+    const away=(1-handsIn)*4.5, push=squeeze*.36*(1-thumbMode*.7) - pull*(currentFill().stretch||.5)*.6;
     H.g.rotation.set(0,0,rot);
     H.g.position.set(dx*(away-push), holder.position.y+dy*(away-push), 0);
     poseThumb(H);
@@ -520,7 +520,7 @@ function updateHandDents(){
       else if(d.kind==='thumb') _w.copy(H.thumbDir).lerp(new THREE.Vector3(H.side*.15,-.07,1).normalize(),thumbMode).normalize().applyAxisAngle(_Z,rot);
       else _w.copy(H.fingerDirs[d.f]).applyAxisAngle(_Z,rot);
       _w.multiplyScalar(R); _w.y+=holder.position.y;
-      d.c.copy(_w).applyMatrix4(_inv).setLength(R); d.dir.copy(d.c).normalize().negate(); d.depth=squeeze*F.depth*(d.kind==='thumb'? lerp(d.k,2.1,thumbMode) : d.kind==='palm'? d.k*(1-thumbMode*.5) : d.k*(1-thumbMode*.6));
+      d.c.copy(_w).applyMatrix4(_inv).setLength(R); d.dir.copy(d.c).normalize().negate(); d.depth=-pull*(F.stretch||.5)*.75*(d.kind==='thumb'?.6:d.kind==='palm'?1:.8) + squeeze*F.depth*(d.kind==='thumb'? lerp(d.k,2.1,thumbMode) : d.kind==='palm'? d.k*(1-thumbMode*.5) : d.k*(1-thumbMode*.6));
       if(d.kind==='thumb'){ d.sig=lerp(.24,.34,thumbMode); d.bulge=lerp(.7,1.0,thumbMode); }
     } });
   dirty=true;
@@ -530,7 +530,7 @@ const _sq=new THREE.Matrix4(), _rz=new THREE.Matrix4(), _rzi=new THREE.Matrix4()
 squashG.matrixAutoUpdate=false;
 function updateSquash(){
   const a=HANDS[0].angle; _rz.makeRotationZ(a); _rzi.makeRotationZ(-a);
-  const sq2=squash*(1-thumbMode*.75); _sc.makeScale(1-sq2*.28,1+sq2*.16,1+sq2*.13);
+  const sq2=squash*(1-thumbMode*.75), st=pull*(currentFill().stretch||.5); _sc.makeScale((1-sq2*.28)*(1+st*.32),(1+sq2*.16)*(1-st*.12),(1+sq2*.13)*(1-st*.12));
   squashG.matrix.copy(_rz).multiply(_sc).multiply(_rzi); squashG.matrixWorldNeedsUpdate=true;
 }
 
@@ -538,30 +538,35 @@ function updateSquash(){
 let AC=null;
 function audio(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} } if(AC&&AC.state==='suspended') AC.resume(); return AC; }
 function noiseBuf(dur,fn){ const ac=AC,n=Math.floor(ac.sampleRate*dur),b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0); for(let i=0;i<n;i++) d[i]=fn(i/ac.sampleRate); return b; }
-let MASTER=null; function OUT(){ if(!MASTER){ MASTER=AC.createGain(); MASTER.gain.value=.32; MASTER.connect(AC.destination); } return MASTER; }
+let MASTER=null; function OUT(){ if(!MASTER){ // gain -> warm lowpass -> compressor/limiter: every sound lands at a similar, soft level
+  MASTER=AC.createGain(); MASTER.gain.value=.55; const warm=AC.createBiquadFilter(); warm.type='lowpass'; warm.frequency.value=6500; warm.Q.value=.5;
+  const comp=AC.createDynamicsCompressor(); comp.threshold.value=-30; comp.knee.value=14; comp.ratio.value=10; comp.attack.value=.003; comp.release.value=.25;
+  const post=AC.createGain(); post.gain.value=.9; MASTER.connect(warm).connect(comp).connect(post).connect(AC.destination); } return MASTER; }
 function play(buf,filters,vol){ const ac=AC; const s=ac.createBufferSource(); s.buffer=buf; let node=s; for(const f of filters){ node.connect(f); node=f; } const g=ac.createGain(); g.gain.value=vol; node.connect(g).connect(OUT()); s.start(); return s; }
 function biq(type,f,q=1){ const b=AC.createBiquadFilter(); b.type=type; b.frequency.value=f; b.Q.value=q; return b; }
 let lastCrack=0;
 function sfxCrack(amt=.6,hi=false){ const ac=audio(); if(!ac) return; const now=ac.currentTime; if(now-lastCrack<.05) return; lastCrack=now;
-  const dur=.08+.2*amt, dens=.002+.005*amt; play(noiseBuf(dur,t=>Math.random()<dens?(Math.random()*2-1)*(1-t/dur):(Math.random()*2-1)*.04*(1-t/dur)),[biq('highpass',hi?2600:1100)],.6+.5*amt);
+  const dur=.08+.2*amt, dens=.002+.005*amt; play(noiseBuf(dur,t=>Math.random()<dens?(Math.random()*2-1)*(1-t/dur):(Math.random()*2-1)*.03*(1-t/dur)),[biq('bandpass',hi?3200:2300,.7)],.3+.2*amt);
   if(navigator.vibrate) navigator.vibrate(10); }
-function sfxSand(){ const ac=audio(); if(!ac) return; play(noiseBuf(.35,t=>(Math.random()*2-1)*(Math.random()<.3?1:.2)*Math.sin(Math.PI*t/.35)),[biq('bandpass',3500,1.2)],.35); }
-function sfxBloop(f0=420,f1=140,vol=.25,d=.22){ const ac=audio(); if(!ac) return; const now=ac.currentTime; const o=ac.createOscillator(); o.frequency.setValueAtTime(f0,now); o.frequency.exponentialRampToValueAtTime(f1,now+d); const g=ac.createGain(); g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(vol,now+.02); g.gain.exponentialRampToValueAtTime(.001,now+d+.05); o.connect(g).connect(OUT()); o.start(); o.stop(now+d+.1); }
+function sfxSand(){ const ac=audio(); if(!ac) return; const d=.45; // fine, soft granular rustle
+  play(noiseBuf(d,t=>(Math.random()<.04?(Math.random()*2-1):(Math.random()*2-1)*.12)*Math.pow(Math.sin(Math.PI*t/d),2)),[biq('highpass',1400),biq('lowpass',4800)],.16); }
+function sfxBloop(f0=420,f1=140,vol=.25,d=.22){ vol*=.55; const ac=audio(); if(!ac) return; const now=ac.currentTime; const o=ac.createOscillator(); o.frequency.setValueAtTime(f0,now); o.frequency.exponentialRampToValueAtTime(f1,now+d); const g=ac.createGain(); g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(vol,now+.02); g.gain.exponentialRampToValueAtTime(.001,now+d+.05); o.connect(g).connect(OUT()); o.start(); o.stop(now+d+.1); }
 function sfxSticky(peel=false){ const ac=audio(); if(!ac) return; const now=ac.currentTime; const d=peel?.32:.5;
   const bp=biq('bandpass',peel?700:450,1.6); bp.frequency.linearRampToValueAtTime(peel?1400:800,now+d);
-  play(noiseBuf(d,t=>{ const env=Math.sin(Math.PI*t/d); return ((Math.random()<(peel?.006:.0035)?(Math.random()*2-1):0)+(Math.random()*2-1)*.06)*env; }),[bp,biq('lowpass',1800)],.12); }
-function sfxKnead(){ // soft wet clay folding: low "smoosh" + a few tacky clicks
+  play(noiseBuf(d,t=>{ const env=Math.sin(Math.PI*t/d); return ((Math.random()<(peel?.006:.0035)?(Math.random()*2-1):0)+(Math.random()*2-1)*.06)*env; }),[bp,biq('lowpass',1800)],.22); }
+function sfxBubbles(n=3,vol=.05){ for(let i=0;i<n;i++) setTimeout(()=>{ const ac=AC; if(!ac) return; const now=ac.currentTime; const f=rnd(500,1100); const o=ac.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(f,now); o.frequency.exponentialRampToValueAtTime(f*1.6,now+.035); const g=ac.createGain(); g.gain.setValueAtTime(.0001,now); g.gain.exponentialRampToValueAtTime(vol,now+.005); g.gain.exponentialRampToValueAtTime(.0001,now+.05); o.connect(g).connect(OUT()); o.start(now); o.stop(now+.06); }, rnd(20,320)); }
+function sfxKnead(){ // soft wet clay folding: low "smoosh" + tiny bubbles
   const ac=audio(); if(!ac) return; const now=ac.currentTime; const d=.42;
   const lp=biq('lowpass',260,.9); lp.frequency.setValueAtTime(220,now); lp.frequency.linearRampToValueAtTime(520,now+d*.45); lp.frequency.linearRampToValueAtTime(180,now+d);
-  play(noiseBuf(d,t=>(Math.random()*2-1)*Math.pow(Math.sin(Math.PI*t/d),1.5)),[lp],.55);
-  const bp=biq('bandpass',900,2.2); play(noiseBuf(d,t=>(Math.random()<.004?(Math.random()*2-1):0)*Math.sin(Math.PI*t/d)),[bp],.35);
-  const o=ac.createOscillator(); o.frequency.setValueAtTime(95,now); o.frequency.exponentialRampToValueAtTime(60,now+.18); const g=ac.createGain(); g.gain.setValueAtTime(.0001,now); g.gain.exponentialRampToValueAtTime(.12,now+.03); g.gain.exponentialRampToValueAtTime(.0001,now+.22); o.connect(g).connect(OUT()); o.start(now); o.stop(now+.25);
+  play(noiseBuf(d,t=>(Math.random()*2-1)*Math.pow(Math.sin(Math.PI*t/d),1.5)),[lp],.45);
+  const bp=biq('bandpass',900,2.2); play(noiseBuf(d,t=>(Math.random()<.003?(Math.random()*2-1):0)*Math.sin(Math.PI*t/d)),[bp],.12); sfxBubbles(2,.035);
+  const o=ac.createOscillator(); o.frequency.setValueAtTime(95,now); o.frequency.exponentialRampToValueAtTime(60,now+.18); const g=ac.createGain(); g.gain.setValueAtTime(.0001,now); g.gain.exponentialRampToValueAtTime(.07,now+.03); g.gain.exponentialRampToValueAtTime(.0001,now+.22); o.connect(g).connect(OUT()); o.start(now); o.stop(now+.25);
 }
 function sfxTick(){ sfxBloop(900,600,.08,.06); }
 function sfxSqueeze(){ const ac=audio(); if(!ac) return; const now=ac.currentTime; const F=currentFill();
   if(F.id==='vaseline'){ sfxSticky(); }
-  if(F.id==='slush'){ sfxCrack(.7,true); play(noiseBuf(.3,t=>(Math.random()*2-1)*Math.sin(Math.PI*t/.3)),[biq('highpass',4000)],.18); }
-  if(F.id==='slime'){ const bp=biq('bandpass',600,5); bp.frequency.setValueAtTime(500,now); bp.frequency.exponentialRampToValueAtTime(1600,now+.25); play(noiseBuf(.3,t=>(Math.random()*2-1)*Math.sin(Math.PI*t/.3)),[bp],.7); setTimeout(()=>sfxBloop(500+Math.random()*400,180,.12,.08),180); }
+  if(F.id==='slush'){ sfxCrack(.35,true); play(noiseBuf(.35,t=>(Math.random()*2-1)*Math.sin(Math.PI*t/.35)),[biq('highpass',4500)],.06); }
+  if(F.id==='slime'){ const bp=biq('bandpass',380,3); bp.frequency.setValueAtTime(320,now); bp.frequency.exponentialRampToValueAtTime(950,now+.3); play(noiseBuf(.36,t=>(Math.random()*2-1)*Math.pow(Math.sin(Math.PI*t/.36),1.4)),[bp],.4); sfxBubbles(3,.045); }
 }
 function sfxSpoon(){ const ac=audio(); if(!ac) return; for(let i=0;i<5;i++) setTimeout(()=>sfxBloop(1400+Math.random()*800,900,.05,.05),i*60+300); sfxBloop(700,500,.06,.05); }
 
@@ -590,15 +595,17 @@ function aimHands(){
     as.sort((p,q)=>Math.cos(q)-Math.cos(p)); HANDS[0].target=as[0]; HANDS[1].target=as[1]; }
 }
 function holding(){ return presses.size>0; }
+let pull=0, pullT=0;
+function updatePullTarget(){ const b=ballScreen(); pullT=0; for(const p of presses.values()){ const d=Math.hypot(p.x-b.cx,p.y-b.cy); pullT=Math.max(pullT,clamp((d-p.d0)/(b.rad*.9),0,1)); } }
 canvas.addEventListener('pointerdown',e=>{
   audio(); canvas.setPointerCapture(e.pointerId); idle=0;
   let onBall=false;
   if(S.step===3){ const b=ballScreen(); onBall = Math.hypot(e.clientX-b.cx,e.clientY-b.cy) < b.rad*2.2 || !!hitSkin(e); }
-  if(onBall){ const first=!holding(); presses.set(e.pointerId,{x:e.clientX,y:e.clientY}); aimHands(); if(first) sfxSqueeze(); hideHint(); }
+  if(onBall){ const first=!holding(); { const b=ballScreen(); presses.set(e.pointerId,{x:e.clientX,y:e.clientY,d0:Math.hypot(e.clientX-b.cx,e.clientY-b.cy),rad:b.rad}); } aimHands(); if(first) sfxSqueeze(); hideHint(); }
   else drag={x:e.clientX,y:e.clientY,id:e.pointerId};
 });
 canvas.addEventListener('pointermove',e=>{
-  if(presses.has(e.pointerId)){ const p=presses.get(e.pointerId); const moved=Math.hypot(e.clientX-p.x,e.clientY-p.y); p.x=e.clientX; p.y=e.clientY; aimHands(); return; }
+  if(presses.has(e.pointerId)){ const p=presses.get(e.pointerId); const moved=Math.hypot(e.clientX-p.x,e.clientY-p.y); p.x=e.clientX; p.y=e.clientY; aimHands(); updatePullTarget(); return; }
   if(!drag||drag.id!==e.pointerId) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag.x=e.clientX; drag.y=e.clientY;
   vYaw=dx*.006; vPitch=dy*.004; yaw+=vYaw; pitch=clamp(pitch+vPitch,-.9,.9);
 });
@@ -611,7 +618,8 @@ let coreCool=0, kneadT=0;
 function updateDents(dt){
   const F=currentFill(); let deepest=0;
   const held=holding();
-  squeeze += ((held?1:0)-squeeze)*Math.min(1,dt*(held?3.2:F.rise*1.2));
+  if(!held) pullT=0; pull += (pullT-pull)*Math.min(1,dt*(held?6:F.rise*1.5)); if(pull>.05 && Math.random()<dt*1.5*pull) sfxSticky(true);
+  squeeze += ((held?1-pull*.95:0)-squeeze)*Math.min(1,dt*(held?3.2:F.rise*1.2));
   handsIn += ((S.step===3?1:0)-handsIn)*Math.min(1,dt*3);
   if(S.step===3 || handsIn>.01) updateHandDents();
   deepest=squeeze;
@@ -692,7 +700,7 @@ function goStep(n){
   if(n>S.maxStep) return; const sealing = n===3 && S.step!==3; S.step=n;
   $$('.step').forEach(s=>s.classList.toggle('on',+s.dataset.step===n));
   $$('#steps button').forEach((b,i)=>{ b.classList.toggle('on',i===n); b.classList.toggle('done',i<S.maxStep&&i!==n); b.disabled=i>S.maxStep; });
-  showHint(['Drag to spin','Your filling goes around the core','Tap an add-in to drop in a spoonful','Squeeze the edge to play · thumbs on the centre crack the core'][n]);
+  showHint(['Drag to spin','Your filling goes around the core','Tap an add-in to drop in a spoonful','Hold to squeeze · drag outward to stretch · thumbs on the centre crack the core'][n]);
   if(n===3){ renderRecipe(); if(sealing){ sfxBloop(300,900,.2,.25); popText('sealed!'); jv+=1.2; } }
   if(n!==3){ dents.length=0; }
   applyState(); updateBlendUI(); requestAnimationFrame(layout);
@@ -757,7 +765,7 @@ $('#save').addEventListener('click',savePhoto);
 $('#closeShot').addEventListener('click',()=>$('#modal').classList.remove('on'));
 let shotBlob=null;
 $('#shareShot').addEventListener('click',async()=>{ if(!shotBlob) return; const file=new File([shotBlob],'handmade-ball.png',{type:'image/png'});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file],title:'My handmade ball'}); }catch(e){} }
+  if(navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file],title:'My handmade ball · corchi squishy'}); }catch(e){} }
   else { const a=document.createElement('a'); a.href=URL.createObjectURL(shotBlob); a.download='handmade-ball.png'; a.click(); } });
 function savePhoto(){
   sfxBloop(1200,900,.1,.08); renderer.render(scene,camera);
@@ -768,7 +776,7 @@ function savePhoto(){
   const font=w=>`${w} ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`;
   g.fillStyle='#3b2a33'; g.font=font('900 64px'); g.fillText('my handmade ball',72,W+40);
   g.font=font('700 32px'); g.fillStyle='#7a6470'; const r=recipeLines(); g.fillText(r[0]+' · '+r[1],72,W+98); g.fillText(r[2].length>48?r[2].slice(0,46)+'…':r[2],72,W+146);
-  g.fillStyle='#ff7aa2'; g.font=font('900 28px'); g.fillText('● CRISPY SQUISH LAB',72,H-50);
+  g.fillStyle='#ff7aa2'; g.font=font('900 28px'); g.fillText('● corchi squishy',72,H-50);
   c.toBlob(b=>{ shotBlob=b; $('#shot').src=URL.createObjectURL(b); $('#modal').classList.add('on'); },'image/png');
 }
 
