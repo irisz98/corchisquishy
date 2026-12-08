@@ -562,7 +562,7 @@ canvas.addEventListener('pointerdown', e=>{
   audio(); canvas.setPointerCapture(e.pointerId); idle=0;
   const hit = canSquish()? pickClay(e) : null;
   if(hit){ fingerX=e.clientX; const h=hitToOriginal(hit); activeDent={c:h.c, dir:h.dir, depth:0, target:1, held:true, cracked:0}; M.dents.push(activeDent); if(M.dents.length>8) M.dents.shift(); drag={squish:true,x:e.clientX,y:e.clientY,id:e.pointerId,dist:0,t:performance.now()}; sfxSquish(); hideHint();
-    if(M.thick>.001 && S.layers>0){ const k=clayParams().crackMul*.09/Math.sqrt(S.layers); for(let f=0;f<M.nF;f++) if(!M.gone[f]) M.crack[f]=Math.min(1,M.crack[f]+Math.random()*k); M.dirty=true; } }
+    if(M.thick>.001 && S.layers>0){ const k=clayParams().crackMul*.24/Math.sqrt(S.layers); for(let f=0;f<M.nF;f++) if(!M.gone[f]) M.crack[f]=Math.min(1,M.crack[f]+Math.random()*k); M.dirty=true; } }
   else { drag={squish:false,x:e.clientX,y:e.clientY,id:e.pointerId}; canvas.style.cursor='grabbing'; }
 });
 canvas.addEventListener('pointermove', e=>{
@@ -596,18 +596,18 @@ function updateDents(dt){
     M.dirty=true;
     // crack the wax shell under a pressing finger
     if(d.held && M.thick>.001 && d.depth>.025){
-      const R = SIG*(.55+.75*d.depth/cp.maxDepth)*(1+.1*S.layers);
+      const R = SIG*(.85+1.1*d.depth/cp.maxDepth)*(1+.1*S.layers);
       let newly=0, popped=0;
       for(let f=0;f<M.nF;f++){
         if(M.gone[f]) continue;
         const dx=M.cen0[f*3]-d.c.x, dy=M.cen0[f*3+1]-d.c.y, dz=M.cen0[f*3+2]-d.c.z; const r=Math.sqrt(dx*dx+dy*dy+dz*dz);
         if(r>R){ // stress spreads: crazed wax elsewhere slowly loosens too
-          if(S.layers>0 && M.crack[f]>.55 && Math.random() < dt*(.35/S.layers)*cp.crackMul){ M.gone[f]=1; if(Math.random()<.4) spawnFlake(f); popped++; }
+          if(S.layers>0 && M.crack[f]>.55 && Math.random() < dt*(2.5/S.layers)*cp.crackMul){ M.gone[f]=1; if(Math.random()<.4) spawnFlake(f); popped++; }
           continue; }
         const want = clamp(((1-r/R)*1.6*(d.depth/cp.maxDepth)+.15)*cp.crackMul,0,1);
         if(want>M.crack[f]+.02){ if(M.crack[f]<.12 && want>=.12) newly++; M.crack[f]=want; }
         // already-cracked wax under the finger gradually flakes off (thicker coats hold on longer)
-        if(S.layers>0 && M.crack[f]>.55 && Math.random() < dt*(4.5/S.layers)*M.crack[f]*cp.crackMul){ M.gone[f]=1; spawnFlake(f); popped++; }
+        if(S.layers>0 && M.crack[f]>.55 && Math.random() < dt*(30/S.layers)*M.crack[f]*cp.crackMul){ M.gone[f]=1; spawnFlake(f); popped++; }
       }
       if(newly||popped){ const amt = clamp((newly+popped*3)/(M.nF*.02),0,1); sfxCrack(.25+amt*.75); S.crunchTotal+=newly; if(popped) M.goneCount+=popped; updateMeter(); }
     }
@@ -634,7 +634,7 @@ function crunchPercent(){ let c=0; for(let f=0;f<M.nF;f++) if(M.crack[f]>.12) c+
 let lastPctShown=-1;
 function updateMeter(){
   const p = crunchPercent(); $('#crunchPct').textContent = p+'% crunched';
-  if(S.layers>0 && waxLeft() < .2){ waxGone(); return; }
+  if(S.layers>0 && waxLeft() < .35){ waxGone(); return; }
   updatePlayUI();
   if(p!==lastPctShown && p>0 && p%25===0 && p>lastPctShown){ popText(['crunch!','so crispy','ASMR!','omg ✨'][p/25-1]||'crunch!'); }
   if(p>lastPctShown) lastPctShown=p;
