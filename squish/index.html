@@ -511,6 +511,9 @@ function updateFlakes(dt){
 /* ---------------- audio ---------------- */
 let AC=null;
 function audio(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} } if(AC&&AC.state==='suspended') AC.resume(); return AC; }
+let MASTER=null; function OUT(){ if(!MASTER){ MASTER=AC.createGain(); MASTER.gain.value=.6; const warm=AC.createBiquadFilter(); warm.type='lowpass'; warm.frequency.value=6500; warm.Q.value=.5;
+  const comp=AC.createDynamicsCompressor(); comp.threshold.value=-30; comp.knee.value=14; comp.ratio.value=10; comp.attack.value=.003; comp.release.value=.25;
+  MASTER.connect(warm).connect(comp).connect(AC.destination); } return MASTER; }
 function noiseBuf(dur, fn){ const ac=AC, n=Math.floor(ac.sampleRate*dur), b=ac.createBuffer(1,n,ac.sampleRate), d=b.getChannelData(0); for(let i=0;i<n;i++) d[i]=fn(i/ac.sampleRate,i); return b; }
 let lastCrack=0;
 function sfxCrack(amount){
@@ -523,7 +526,7 @@ function sfxCrack(amount){
   const hp=ac.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=900+Math.random()*900;
   const pk=ac.createBiquadFilter(); pk.type='peaking'; pk.frequency.value=3200; pk.gain.value=6;
   const g=ac.createGain(); g.gain.value=.55+.6*amt;
-  src.connect(hp).connect(pk).connect(g).connect(ac.destination); src.start();
+  src.connect(hp).connect(pk).connect(g).connect(OUT()); src.start();
   if(navigator.vibrate) navigator.vibrate(amt>.5?[12,20,8]:8);
 }
 let squishNode=null;
@@ -535,18 +538,18 @@ function sfxSquish(){
       const o=ac.createOscillator(); o.type=Math.random()<.5?'square':'triangle'; o.frequency.value=900+Math.random()*2200;
       const g=ac.createGain(); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.09,t+.002); g.gain.exponentialRampToValueAtTime(.001,t+.035);
       const bp=ac.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=1800+Math.random()*1500; bp.Q.value=3;
-      o.connect(bp).connect(g).connect(ac.destination); o.start(t); o.stop(t+.05); }
-    const nb=noiseBuf(.08,(t)=>(Math.random()*2-1)*Math.exp(-t*60)); const src=ac.createBufferSource(); src.buffer=nb; const lpn=ac.createBiquadFilter(); lpn.type='lowpass'; lpn.frequency.value=2500; const g=ac.createGain(); g.gain.value=.12; src.connect(lpn).connect(g).connect(ac.destination); src.start();
+      o.connect(bp).connect(g).connect(OUT()); o.start(t); o.stop(t+.05); }
+    const nb=noiseBuf(.08,(t)=>(Math.random()*2-1)*Math.exp(-t*60)); const src=ac.createBufferSource(); src.buffer=nb; const lpn=ac.createBiquadFilter(); lpn.type='lowpass'; lpn.frequency.value=2500; const g=ac.createGain(); g.gain.value=.12; src.connect(lpn).connect(g).connect(OUT()); src.start();
     if(navigator.vibrate) navigator.vibrate([6,10,6]); return; }
   if(kind==='sticky'){ sfxSticky(.6); return; }
   if(kind==='puff'){
     const d=.4; const buf=noiseBuf(d,(t)=>(Math.random()*2-1)*Math.sin(Math.PI*t/d));
     const src=ac.createBufferSource(); src.buffer=buf; const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.setValueAtTime(500,now); lp.frequency.exponentialRampToValueAtTime(150,now+d);
-    const g=ac.createGain(); g.gain.value=.35; src.connect(lp).connect(g).connect(ac.destination); src.start(); return; }
+    const g=ac.createGain(); g.gain.value=.35; src.connect(lp).connect(g).connect(OUT()); src.start(); return; }
   const buf=noiseBuf(.35,(t)=> (Math.random()*2-1)*Math.sin(Math.PI*t/.35));
   const src=ac.createBufferSource(); src.buffer=buf;
   const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.setValueAtTime(900,now); lp.frequency.exponentialRampToValueAtTime(220,now+.35);
-  const g=ac.createGain(); g.gain.value=.22; src.connect(lp).connect(g).connect(ac.destination); src.start();
+  const g=ac.createGain(); g.gain.value=.22; src.connect(lp).connect(g).connect(OUT()); src.start();
 }
 function sfxSticky(amt=.6, peel=false){
   const ac=audio(); if(!ac) return; const now=ac.currentTime;
@@ -557,13 +560,13 @@ function sfxSticky(amt=.6, peel=false){
   const bp=ac.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=1.6;
   bp.frequency.setValueAtTime(peel?700:450,now); bp.frequency.linearRampToValueAtTime(peel?1400:800,now+d);
   const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=1800;
-  const g=ac.createGain(); g.gain.value=.16*(.5+amt); src.connect(bp).connect(lp).connect(g).connect(ac.destination); src.start();
+  const g=ac.createGain(); g.gain.value=.16*(.5+amt); src.connect(bp).connect(lp).connect(g).connect(OUT()); src.start();
 }
 function sfxBloop(f0=420,f1=140,vol=.25,d=.22){
   const ac=audio(); if(!ac) return; const now=ac.currentTime;
   const o=ac.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(f0,now); o.frequency.exponentialRampToValueAtTime(f1,now+d);
   const g=ac.createGain(); g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(vol,now+.02); g.gain.exponentialRampToValueAtTime(.001,now+d+.05);
-  o.connect(g).connect(ac.destination); o.start(); o.stop(now+d+.1);
+  o.connect(g).connect(OUT()); o.start(); o.stop(now+d+.1);
 }
 function sfxTick(){ sfxBloop(900,600,.08,.06); }
 
