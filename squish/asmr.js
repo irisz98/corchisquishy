@@ -134,6 +134,13 @@ export const R = {
   coconut: { tier: 'mat', steady: true, fn: (c, d, t, p) => { const k = p.short ? .6 : 1, base = db(-10 * (p.fat || 0));
              body(c, d, t, .26 * k, { lo: 150, hi: 360, amp: .5 * base, thump: 0 });
              crackle(c, d, t + .02, .4 * k, { rate: 140, clickMs: [.4, 1.4], hp: 900, bp: [1800, .7], lp: 3600, amp: .9, seedAmp: [.3, .7], curve: x => Math.sin(Math.PI * x) }); } },
+  // one add-in knocking another inside the ball: a single dry plastic/glass tap, pitch by material (p.f), softer through jelly
+  clack:   { tier: 'ui', fn: (c, d, t, p) => { const f = (p.f || 1800) * rnd(.9, 1.12), n = p.double ? 2 : 1;
+             for (let i = 0; i < n; i++) { const tt = t + i * rnd(.018, .035), a = i ? .55 : 1;
+               const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = f; const g = c.createGain();
+               g.gain.setValueAtTime(.0001, tt); g.gain.exponentialRampToValueAtTime(.14 * a, tt + .0015); g.gain.exponentialRampToValueAtTime(.0001, tt + .028);
+               chain(o, biq(c, 'lowpass', 3400, .6), g, d); o.start(tt); o.stop(tt + .035);
+               tack(c, d, tt, f * 1.6, .1 * a, .006); } } },
   blocks:  { tier: 'mat', fn: (c, d, t, p) => { const n = p.short ? 2 + (Math.random() * 2 | 0) : 4 + (Math.random() * 3 | 0);
              for (let i = 0; i < n; i++) { const tt = t + i * rnd(.025, .06), f = rnd(1300, 2400); const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = f;
                const g = c.createGain(); g.gain.setValueAtTime(.0001, tt); g.gain.exponentialRampToValueAtTime(rnd(.08, .16), tt + .002); g.gain.exponentialRampToValueAtTime(.0001, tt + .03);
@@ -164,7 +171,7 @@ export const R = {
 };
 
 // calibration gains (linear) measured by calibrate(): bring each recipe to its tier's loudness
-export let CAL = {"tap":0.4948,"step":0.2733,"select":0.5945,"scoop":0.1218,"undo":0.433,"nope":0.3368,"shutter":0.3449,"start":0.3499,"seal":0.2387,"drip":0.4567,"dipIn":0.1367,"dipOut":0.4178,"crack":0.1213,"shatter":0.1413,"clay":0.1395,"vaseline":0.1576,"flour":0.1425,"coconut":0.1499,"blocks":0.6447,"peel":0.4894,"ballVaseline":0.1669,"slush":0.1329,"slime":0.2289,"stretch":0.2954,"coreCrack":0.1296,"coreBurst":0.1785,"perlite":0.1109,"pop":0.4737,"knead":0.1237};
+export let CAL = {"clack":1.0,"tap":0.4948,"step":0.2733,"select":0.5945,"scoop":0.1218,"undo":0.433,"nope":0.3368,"shutter":0.3449,"start":0.3499,"seal":0.2387,"drip":0.4567,"dipIn":0.1367,"dipOut":0.4178,"crack":0.1213,"shatter":0.1413,"clay":0.1395,"vaseline":0.1576,"flour":0.1425,"coconut":0.1499,"blocks":0.6447,"peel":0.4894,"ballVaseline":0.1669,"slush":0.1329,"slime":0.2289,"stretch":0.2954,"coreCrack":0.1296,"coreBurst":0.1785,"perlite":0.1109,"pop":0.4737,"knead":0.1237};
 
 // ---------- runtime ----------
 let ctx = null, bus = null;
