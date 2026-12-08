@@ -819,7 +819,7 @@ let shotBlob=null;
 $('#shareShot').addEventListener('click',async()=>{
   if(!shotBlob) return;
   const file=new File([shotBlob],'crispy-squishy.png',{type:'image/png'});
-  if(navigator.canShare && navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file], title:'My crispy squishy'}); }catch(e){} }
+  if(navigator.canShare && navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file], title:'My crispy squishy · corchi squishy'}); }catch(e){} }
   else { const a=document.createElement('a'); a.href=URL.createObjectURL(shotBlob); a.download='crispy-squishy.png'; a.click(); }
 });
 function savePhoto(){
@@ -835,7 +835,7 @@ function savePhoto(){
   g.fillStyle='#3b2a33'; g.font='900 64px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif'; g.fillText('my crispy squishy',72,W+40);
   g.font='700 34px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif'; g.fillStyle='#7a6470';
   const r=recipeText(); g.fillText(r[0]+' · '+r[2],72,W+100); g.fillText(r[1]+' · '+crunchPercent()+'% crunched',72,W+150);
-  g.fillStyle='#ff7aa2'; g.font='900 28px ui-rounded, system-ui, sans-serif'; g.fillText('● CRISPY SQUISH LAB',72,H-50);
+  g.fillStyle='#ff7aa2'; g.font='900 28px ui-rounded, system-ui, sans-serif'; g.fillText('● corchi squishy',72,H-50);
   c.toBlob(b=>{ shotBlob=b; $('#shot').src=URL.createObjectURL(b); $('#modal').classList.add('on'); },'image/png');
 }
 

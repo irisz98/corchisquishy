@@ -765,7 +765,7 @@ $('#save').addEventListener('click',savePhoto);
 $('#closeShot').addEventListener('click',()=>$('#modal').classList.remove('on'));
 let shotBlob=null;
 $('#shareShot').addEventListener('click',async()=>{ if(!shotBlob) return; const file=new File([shotBlob],'handmade-ball.png',{type:'image/png'});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file],title:'My handmade ball'}); }catch(e){} }
+  if(navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file],title:'My handmade ball · corchi squishy'}); }catch(e){} }
   else { const a=document.createElement('a'); a.href=URL.createObjectURL(shotBlob); a.download='handmade-ball.png'; a.click(); } });
 function savePhoto(){
   sfxBloop(1200,900,.1,.08); renderer.render(scene,camera);
@@ -776,7 +776,7 @@ function savePhoto(){
   const font=w=>`${w} ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`;
   g.fillStyle='#3b2a33'; g.font=font('900 64px'); g.fillText('my handmade ball',72,W+40);
   g.font=font('700 32px'); g.fillStyle='#7a6470'; const r=recipeLines(); g.fillText(r[0]+' · '+r[1],72,W+98); g.fillText(r[2].length>48?r[2].slice(0,46)+'…':r[2],72,W+146);
-  g.fillStyle='#ff7aa2'; g.font=font('900 28px'); g.fillText('● CRISPY SQUISH LAB',72,H-50);
+  g.fillStyle='#ff7aa2'; g.font=font('900 28px'); g.fillText('● corchi squishy',72,H-50);
   c.toBlob(b=>{ shotBlob=b; $('#shot').src=URL.createObjectURL(b); $('#modal').classList.add('on'); },'image/png');
 }
 
