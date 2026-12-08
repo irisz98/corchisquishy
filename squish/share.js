@@ -6,6 +6,13 @@ export function shareURL() {
   if (q && /^https?:\/\//.test(q)) return q;
   return new URL('./', location.href).href;   // the Squishy Lab entrance page, whichever mode you made it in
 }
+// the QR library is only needed for the share card, so it loads after the game is up
+let qrLoading = null;
+export function loadQR() {
+  if (window.qrcode) return Promise.resolve();
+  return qrLoading ||= new Promise(res => { const sc = document.createElement('script'); sc.src = new URL('./lib/qrcode.js', import.meta.url).href; sc.async = true; sc.onload = sc.onerror = () => res(); document.head.appendChild(sc); });
+}
+addEventListener('load', () => (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => loadQR(), { timeout: 4000 }));
 // draws a rounded white tile with the QR code; needs lib/qrcode.js (global `qrcode`)
 export function drawQR(g, x, y, size, text = shareURL()) {
   if (!window.qrcode) return false;

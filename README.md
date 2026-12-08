@@ -24,3 +24,6 @@ Both pages share one ASMR sound engine. Every sound is a small synth recipe on o
 ## Share card
 
 The saved image carries the brand logo and a QR code of the current page. When the game is embedded in an iframe, add `?share=<page url>` to the iframe src so the QR leads to the page that hosts it.
+
+### three.js build
+`squish/lib/three.custom.min.js` is three.js r170 with only the classes the games use (about a fifth smaller). After using a new `THREE.*` class in a page, run `tools/build-three.sh` to rebuild it, or that class will be undefined.

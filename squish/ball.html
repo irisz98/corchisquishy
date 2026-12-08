@@ -4,11 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#eef0ff">
-<title>Handmade Ball · corchi squishy</title>
+<title>Handmade Squishy Ball Maker · Squeeze ASMR | corchi squishy</title>
+<meta name="description" content="Build your own DIY squishy ball, like a nano tape ball or taba squishy. Add a filling, glitter, mica and clicky bits, then squeeze. Free 3D ASMR game.">
+<meta name="keywords" content="squishy, wax cracking, ASMR, squishy maker, DIY squishy, crispy squishy, squeeze ball, nano tape ball, taba squishy, satisfying game">
+<link rel="canonical" href="https://irisz98.github.io/corchisquishy/squish/ball.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="corchi squishy">
+<meta property="og:title" content="Handmade Squishy Ball Maker · Squeeze ASMR | corchi squishy">
+<meta property="og:description" content="Build your own DIY squishy ball, like a nano tape ball or taba squishy. Add a filling, glitter, mica and clicky bits, then squeeze. Free 3D ASMR game.">
+<meta property="og:url" content="https://irisz98.github.io/corchisquishy/squish/ball.html">
+<meta property="og:image" content="https://irisz98.github.io/corchisquishy/squish/brand/corchi-logo-256.png">
+<meta property="og:image:alt" content="corchi squishy corgi logo">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Handmade Squishy Ball Maker · Squeeze ASMR | corchi squishy">
+<meta name="twitter:description" content="Build your own DIY squishy ball, like a nano tape ball or taba squishy. Add a filling, glitter, mica and clicky bits, then squeeze. Free 3D ASMR game.">
+<meta name="twitter:image" content="https://irisz98.github.io/corchisquishy/squish/brand/corchi-logo-256.png">
 <link rel="icon" type="image/png" href="brand/favicon-96.png">
 <link rel="apple-touch-icon" href="brand/corchi-logo-256.png">
 <link rel="stylesheet" href="style.css">
-<script src="lib/qrcode.js"></script>
 <style>
   body{background:
       radial-gradient(60vmax 50vmax at 15% 10%, #e3f1ff 0%, transparent 60%),
@@ -63,13 +76,18 @@
   .shake{animation:shake .4s}
   @keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
 </style>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.custom.min.js"}}</script>
+<link rel="modulepreload" href="./lib/three.custom.min.js">
+<link rel="modulepreload" href="./lib/RoomEnvironment.js">
+<link rel="modulepreload" href="./asmr.js">
+<link rel="modulepreload" href="./share.js">
+<link rel="modulepreload" href="./mobile.js">
 </head>
 <body class="introOn">
 <canvas id="c"></canvas>
 
 <div class="top">
-  <a class="brand" href="./" title="Back to Squishy Lab" style="text-decoration:none;color:inherit"><img class="logo" src="brand/corchi-logo-256.png" alt="corchi squishy"><span class="bt"><b>corchi squishy</b><small>Handmade Ball</small></span></a>
+  <a class="brand" href="./" title="Back to Squishy Lab" style="text-decoration:none;color:inherit"><img class="logo" src="brand/corchi-logo-256.webp" width="256" height="256" alt="corchi squishy"><span class="bt"><b>corchi squishy</b><small>Handmade Ball</small></span></a>
   <div class="steps" id="steps">
     <button data-go="0">1</button><button data-go="1">2</button><button data-go="2">3</button><button data-go="3">4</button>
   </div>
@@ -131,7 +149,7 @@
 <div class="spoon" id="spoon">🥄</div>
 
 <div class="intro" id="intro">
-  <img class="introLogo" src="brand/corchi-logo-256.png" alt="corchi squishy">
+  <img class="introLogo" src="brand/corchi-logo-256.webp" width="256" height="256" alt="corchi squishy">
   <div class="tag">DIY · handmade squeeze ball</div>
   <h1>Fill it.<br><em>Squeeze it.</em></h1>
   <p>A crispy core, a gooey filling and a spoonful of cute bits, sealed in a clear skin.</p>
@@ -148,7 +166,7 @@
 
 <script type="module">
 import * as SND from './asmr.js';
-import { drawQR } from './share.js';
+import { drawQR, loadQR } from './share.js';
 import { makeZoom } from './mobile.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
@@ -178,11 +196,11 @@ const CLARITY = {
 };
 // shimmer stirred into Vaseline / slime: fine glitter, or mica powder for a pearly sheen
 const SHIMMER = [
-  {id:'silver', name:'Silver',  c:'#eef3fa'},
-  {id:'gold',   name:'Gold',    c:'#ffd36e'},
-  {id:'rose',   name:'Rose',    c:'#ffadd2'},
-  {id:'ice',    name:'Ice blue',c:'#9fd4ff'},
-  {id:'lilac',  name:'Lilac',   c:'#c9b0ff'},
+  {id:'silver', name:'Silver',  c:'#eef3fa', g:['#aeb9c8','#ffffff','#8392a6','#d9e1ec']},
+  {id:'gold',   name:'Gold',    c:'#ffd36e', g:['#e3a21e','#ffcf55','#c27d0c','#fff0a8']},
+  {id:'rose',   name:'Rose',    c:'#ffadd2', g:['#ff4f97','#ff8fbf','#e0307a','#ffc2dc']},
+  {id:'ice',    name:'Ice blue',c:'#9fd4ff', g:['#2f95ff','#7fc6ff','#1a6fe0','#c7e7ff']},
+  {id:'lilac',  name:'Lilac',   c:'#c9b0ff', g:['#8a5cff','#b897ff','#6a3df0','#dccbff']},
   {id:'holo',   name:'Holo',    c:'#ffffff', holo:true},
 ];
 const SKINS = [
@@ -497,14 +515,17 @@ function makeItem(kind){
   }
 }
 // twinkling holographic glitter: each flake flashes on its own beat and shifts hue
-const glitterVS=`attribute vec3 color; attribute float phase; uniform float uTime; uniform float uSize; varying vec3 vCol; varying float vTw;
+const glitterVS=`attribute vec3 color; attribute float phase; uniform float uTime; uniform float uSize; uniform float uHoloMix; uniform float uBase; varying vec3 vCol; varying float vTw;
 void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); float tw=pow(0.5+0.5*sin(uTime*(2.0+phase*3.0)+phase*40.0),6.0); vTw=tw;
-  float h=fract(phase*3.7+uTime*0.12); vec3 holo=clamp(abs(mod(h*6.0+vec3(0.0,4.0,2.0),6.0)-3.0)-1.0,0.0,1.0); vCol=mix(color,holo,0.45);
-  gl_PointSize=uSize*(0.35+2.2*tw)/(-mv.z); gl_Position=projectionMatrix*mv; }`;
-const glitterFS=`uniform sampler2D uMap; uniform float uOpacity; varying vec3 vCol; varying float vTw;
-void main(){ vec4 t=texture2D(uMap,gl_PointCoord); gl_FragColor=vec4(mix(vCol,vec3(1.0),vTw*0.35)*(0.3+1.5*vTw), t.a*uOpacity); }`;
+  float h=fract(phase*3.7+uTime*0.12); vec3 holo=clamp(abs(mod(h*6.0+vec3(0.0,4.0,2.0),6.0)-3.0)-1.0,0.0,1.0); vCol=mix(color,holo,uHoloMix);
+  gl_PointSize=uSize*(uBase+2.2*tw)/(-mv.z); gl_Position=projectionMatrix*mv; }`;
+const glitterFS=`uniform sampler2D uMap; uniform float uOpacity; uniform float uTint; varying vec3 vCol; varying float vTw;
+void main(){ vec4 t=texture2D(uMap,gl_PointCoord);
+  vec3 add=mix(vCol,vec3(1.0),vTw*0.35)*(0.3+1.5*vTw);
+  vec3 tint=mix(vCol,vec3(1.0),vTw*0.22)*(0.85+0.45*vTw);
+  gl_FragColor=vec4(mix(add,tint,uTint), t.a*uOpacity*mix(1.0,min(1.0,0.75+vTw),uTint)); }`;
 const glitterUniforms={uTime:{value:0},uSize:{value:120},uMap:{value:null}};
-const fgMat=new THREE.ShaderMaterial({uniforms:{uTime:glitterUniforms.uTime,uSize:{value:42},uMap:{value:SPARK},uOpacity:{value:1}},vertexShader:glitterVS,fragmentShader:glitterFS,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
+const fgMat=new THREE.ShaderMaterial({uniforms:{uTime:glitterUniforms.uTime,uSize:{value:42},uMap:{value:SPARK},uOpacity:{value:1},uHoloMix:{value:.45},uBase:{value:.35},uTint:{value:0}},vertexShader:glitterVS,fragmentShader:glitterFS,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
 const fgPts=new THREE.Points(fgGeo,fgMat); fgPts.renderOrder=9; fgPts.visible=false; jig.add(fgPts);
 // clicky pieces: small merged geometries, drawn as one instanced mesh per scoop
 function mergeGeos(parts){ let n=0; const ps=parts.map(([g,m])=>{ const q=g.index?g.toNonIndexed():g; if(m) q.applyMatrix4(m); q.computeVertexNormals(); n+=q.attributes.position.count; return q; });
@@ -721,7 +742,9 @@ function shimmerDef(){ return SHIMMER.find(x=>x.id===S.shimColor)||SHIMMER[0]; }
 function applyShimmer(){
   const on=shimmerOn(), sh=shimmerDef();
   fgPts.visible = on && S.shimmer==='glitter';
-  if(fgPts.visible){ const pal=sh.holo? [[1,.6,.85],[.7,.6,1],[.55,.9,1],[1,.9,.55],[1,1,1]] : [new THREE.Color(sh.c).toArray()];
+  if(fgPts.visible){ const pal=sh.holo? [[1,.6,.85],[.7,.6,1],[.55,.9,1],[1,.9,.55],[1,1,1]] : (sh.g||[sh.c]).map(c=>new THREE.Color(c).toArray());
+    const u=fgMat.uniforms; u.uHoloMix.value=sh.holo?.45:0; u.uTint.value=sh.holo?0:1; u.uBase.value=sh.holo?.35:1.15;
+    fgMat.blending=sh.holo?THREE.AdditiveBlending:THREE.NormalBlending; fgMat.needsUpdate=true;
     for(let i=0;i<FG_N;i++) fgCol.set(pal[i%pal.length],i*3); fgGeo.attributes.color.needsUpdate=true; }
   const mica = on && S.shimmer==='mica';
   fillMat.iridescence = mica ? (sh.holo? 1 : .7) : 0; fillMat.iridescenceIOR=1.7; fillMat.iridescenceThicknessRange = sh.holo? [150,800] : [300,500];
@@ -1121,8 +1144,8 @@ let shotBlob=null;
 $('#shareShot').addEventListener('click',async()=>{ if(!shotBlob) return; const file=new File([shotBlob],'handmade-ball.png',{type:'image/png'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file],title:'My handmade ball · corchi squishy'}); }catch(e){} }
   else { const a=document.createElement('a'); a.href=URL.createObjectURL(shotBlob); a.download='handmade-ball.png'; a.click(); } });
-const LOGO=new Image(); LOGO.src='brand/corchi-logo-256.png';
-function savePhoto(){
+const LOGO=new Image(); LOGO.src='brand/corchi-logo-256.webp';
+async function savePhoto(){ await loadQR();
   SND.play('shutter'); draw();
   const W=1080,H=1350,c=document.createElement('canvas'); c.width=W;c.height=H; const g=c.getContext('2d');
   const bg=g.createLinearGradient(0,0,W,H); bg.addColorStop(0,'#e3f1ff'); bg.addColorStop(.55,'#f3ecff'); bg.addColorStop(1,'#ffe3f0'); g.fillStyle=bg; g.fillRect(0,0,W,H);

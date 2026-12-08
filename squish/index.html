@@ -4,12 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#fbe7ef">
-<title>Squishy Lab · corchi squishy</title>
-<meta name="description" content="Make your own crispy squishy or handmade squeeze ball, then squish it. A corchi squishy mini game.">
+<title>Squishy Lab · DIY Squishy ASMR Game | corchi squishy</title>
+<meta name="description" content="Make your own squishy online. Dip a crispy wax squishy and crack it, or fill a handmade squeeze ball. Satisfying wax cracking ASMR, free in your browser.">
+<meta name="keywords" content="squishy, wax cracking, ASMR, squishy maker, DIY squishy, crispy squishy, squeeze ball, nano tape ball, taba squishy, satisfying game">
+<link rel="canonical" href="https://irisz98.github.io/corchisquishy/squish/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="corchi squishy">
+<meta property="og:title" content="Squishy Lab · DIY Squishy ASMR Game | corchi squishy">
+<meta property="og:description" content="Make your own squishy online. Dip a crispy wax squishy and crack it, or fill a handmade squeeze ball. Satisfying wax cracking ASMR, free in your browser.">
+<meta property="og:url" content="https://irisz98.github.io/corchisquishy/squish/">
+<meta property="og:image" content="https://irisz98.github.io/corchisquishy/squish/brand/corchi-logo-256.png">
+<meta property="og:image:alt" content="corchi squishy corgi logo">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Squishy Lab · DIY Squishy ASMR Game | corchi squishy">
+<meta name="twitter:description" content="Make your own squishy online. Dip a crispy wax squishy and crack it, or fill a handmade squeeze ball. Satisfying wax cracking ASMR, free in your browser.">
+<meta name="twitter:image" content="https://irisz98.github.io/corchisquishy/squish/brand/corchi-logo-256.png">
 <link rel="icon" type="image/png" href="brand/favicon-96.png">
 <link rel="apple-touch-icon" href="brand/corchi-logo-256.png">
 <link rel="stylesheet" href="style.css">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.custom.min.js"}}</script>
+<link rel="modulepreload" href="./lib/three.custom.min.js">
+<link rel="modulepreload" href="./lib/RoomEnvironment.js">
+<link rel="modulepreload" href="./mobile.js">
 <style>
   html,body{overflow-x:hidden;overflow-y:auto;height:auto;min-height:100%}
   .lab{min-height:100svh;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 22px) 18px calc(env(safe-area-inset-bottom) + 22px)}
@@ -37,7 +53,7 @@
 <body>
 <main class="lab">
   <header class="hero">
-    <img src="brand/corchi-logo-256.png" alt="corchi squishy logo">
+    <img src="brand/corchi-logo-256.webp" width="256" height="256" alt="corchi squishy logo">
     <div class="brandname">corchi squishy</div>
     <h1>Squishy Lab</h1>
     <p>Pick a mode, make it yours, then squish it.</p>
