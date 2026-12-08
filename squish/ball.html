@@ -35,6 +35,8 @@
   .acc button.max{opacity:.5}
   .acccol{display:flex;align-items:center;gap:8px;margin-bottom:8px;min-height:30px}
   .acccol .lbl{flex:0 0 auto;width:auto;min-width:58px}
+  .seg.spoonsz{flex:0 0 auto;margin:0;padding:3px}
+  .seg.spoonsz button{padding:5px 10px;font-size:12px}
   #accColSw{display:flex;gap:6px;margin:0;overflow-x:auto;scrollbar-width:none;padding:3px}
   #accColSw .sw{width:26px;height:26px;flex:0 0 26px}
   .accbot{display:flex;align-items:center;gap:8px}
@@ -106,7 +108,7 @@
     <div class="eyebrow">Step 3 · Add-ins</div>
     <div class="acctabs" id="accTabs" role="tablist"></div>
     <div class="hwrap"><button class="harrow l" aria-label="Scroll left">‹</button><div class="acc" id="acc"></div><button class="harrow r" aria-label="Scroll right">›</button></div>
-    <div class="acccol" id="accCol"><span class="lbl" id="accColLbl">Colour</span><div class="swrow" id="accColSw"></div></div>
+    <div class="acccol" id="accCol"><div class="seg spoonsz" id="accSpoon" title="Spoon size"><button data-v="s">S</button><button data-v="m">M</button><button data-v="l">L</button></div><span class="lbl" id="accColLbl">Colour</span><div class="swrow" id="accColSw"></div></div>
     <div class="accbot">
       <button class="undo" id="undo" aria-label="Undo scoop" title="Undo scoop">↶</button>
       <div class="cap"><div class="bar" id="capBar"><i></i></div><small id="capTxt">0%</small></div>
@@ -193,25 +195,46 @@ const SKINS = [
 ];
 // cost = fullness % per scoop, n = items per scoop
 // add-in shelf: categories (tabs) and which add-ins have their own colour choice
-const CATS=[{id:'all',name:'All'},{id:'winter',name:'❄️ Winter'},{id:'fruity',name:'🍓 Fruity'},{id:'cute',name:'🧸 Cute'},{id:'sparkle',name:'✨ Sparkle'},{id:'sea',name:'🐚 Sea'}];
+const CATS=[{id:'all',name:'All'},{id:'clicky',name:'🔊 Clicky'},{id:'winter',name:'❄️ Winter'},{id:'fruity',name:'🍓 Fruity'},{id:'cute',name:'🧸 Cute'},{id:'sparkle',name:'✨ Sparkle'},{id:'sea',name:'🐚 Sea'}];
 const ACC = [
   {id:'glitter', name:'Glitter', e:'✨', cost:5,  n:220, cat:['sparkle']},
   {id:'pearl',   name:'Pearls', e:'🤍', cost:9,  n:6, cat:['sparkle','winter']},
-  {id:'shell',   name:'Shells', e:'🐚', cost:11, n:3, cat:['sea']},
+  {id:'shell',   name:'Shells', e:'<svg viewBox="0 0 24 24" width="24" height="24" style="display:block;margin:0 auto" aria-hidden="true"><path d="M12 20.5 L3.2 9.6 Q5 4 12 3.4 Q19 4 20.8 9.6 Z" fill="#ffc9d8" stroke="#e57aa3" stroke-width="1.1" stroke-linejoin="round"/><path d="M12 20.5 L6 6.2 M12 20.5 L9 4.4 M12 20.5 L12 3.6 M12 20.5 L15 4.4 M12 20.5 L18 6.2" stroke="#e57aa3" stroke-width=".9" fill="none" stroke-linecap="round"/><path d="M9.6 20.6 h4.8 l-.8 1.8 h-3.2z" fill="#ffc9d8" stroke="#e57aa3" stroke-width=".9" stroke-linejoin="round"/></svg>', cost:11, n:3, cat:['sea']},
   {id:'gummy',   name:'Gummies', e:'🧸', cost:12, n:4, cat:['cute']},
   {id:'tube',    name:'Tube beads', e:'🍬', cost:9, n:8, cat:['cute']},
   {id:'gear',    name:'Daisy gears', e:'🌼', cost:10, n:4, cat:['cute']},
   {id:'snow',    name:'Snowflakes', e:'❄️', cost:9, n:4, cat:['winter']},
-  {id:'conch',   name:'Conches', e:'<svg viewBox="2 1 20 22" width="26" height="26" style="display:block;margin:-2px auto -2px" aria-hidden="true"><path d="M12 1.6 L9.4 6.2 L6.6 9.6 Q4.6 12.6 7.4 16 L11 21.6 Q12 22.9 12.8 21.5 L16.2 15.6 Q19.6 12 17.2 9.4 L14.6 6.2 Z" fill="#ffc4d8" stroke="#e57aa3" stroke-width="1.1" stroke-linejoin="round"/><path d="M10.3 4.9 L13.7 4.4 M8.8 7.6 L15.6 6.9 M6.9 10.4 L17.3 9.7" stroke="#e57aa3" stroke-width="1" fill="none" stroke-linecap="round"/><circle cx="7" cy="10.3" r="1" fill="#e57aa3"/><circle cx="17.2" cy="9.7" r="1" fill="#e57aa3"/><path d="M13 11.4 Q16.4 12.6 14.4 16.4 Q13 18.8 12.2 20.4 Q11.4 15.4 13 11.4 Z" fill="#fff3f7" stroke="#e57aa3" stroke-width=".8" stroke-linejoin="round"/></svg>', cost:11, n:3, cat:['sea']},
+  {id:'conch',   name:'Conches', e:'🐚', cost:11, n:3, cat:['sea']},
   {id:'ice',     name:'Ice blocks', e:'🧊', cost:12, n:4, cat:['winter']},
   {id:'fruit',   name:'Fruit slices', e:'🍋', cost:11, n:3, cat:['fruity']},
   {id:'apple',   name:'Apple slices', e:'🍎', cost:11, n:3, cat:['fruity']},
   {id:'tree',    name:'Xmas trees', e:'🎄', cost:12, n:2, cat:['winter']},
   {id:'santa',   name:'Santas', e:'🎅', cost:12, n:2, cat:['winter','cute']},
+  // clicky bits: small hard pieces, poured by the spoonful (size picked below), that rattle when you squeeze
+  {id:'brick',   name:'Mini bricks', e:'🧱', clicky:true, cat:['clicky']},
+  {id:'petal',   name:'Petal blocks', e:'🌸', clicky:true, cat:['clicky']},
+  {id:'magic',   name:'Magic circles', e:'<svg viewBox="0 0 24 24" width="24" height="24" style="display:block;margin:0 auto" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e6dcff" stroke="#9a7bff" stroke-width="1.2"/><circle cx="12" cy="12" r="7.6" fill="none" stroke="#9a7bff" stroke-width=".8"/><path d="M12 5.2l1.7 4.1 4.4.3-3.4 2.8 1.1 4.3L12 14.4l-3.8 2.3 1.1-4.3-3.4-2.8 4.4-.3z" fill="#ffd36e" stroke="#e0a92e" stroke-width=".7" stroke-linejoin="round"/></svg>', clicky:true, cat:['clicky']},
+  {id:'softtube',name:'Soft tubes', e:'<svg viewBox="0 0 24 24" width="24" height="24" style="display:block;margin:0 auto" aria-hidden="true"><g transform="rotate(-35 12 12)"><rect x="8" y="2.5" width="8" height="19" rx="3.2" fill="#a8d8ff" stroke="#5aa6e6" stroke-width="1.1"/><ellipse cx="12" cy="4.6" rx="2.2" ry="1.1" fill="#fff" stroke="#5aa6e6" stroke-width=".8"/><path d="M10 8v9" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".8"/></g></svg>', clicky:true, cat:['clicky']},
+  {id:'button',  name:'Buttons', e:'🔘', clicky:true, cat:['clicky']},
 ];
+// spoon sizes for clicky bits: pieces per scoop and how much room they take
+const SPOONS={ s:{label:'S', n:10, cost:3}, m:{label:'M', n:18, cost:5}, l:{label:'L', n:30, cost:8} };
+const CLICKY_MAX=5;
+const CLICKY_COLS=[
+  {id:'macaron',name:'Macaron mix', cols:['#ffb3c7','#b8dcff','#c9f2d9','#fff0a8','#dccbff','#ffd2b0'], css:'conic-gradient(#ffb3c7,#fff0a8,#c9f2d9,#b8dcff,#dccbff,#ffb3c7)'},
+  {id:'candy',  name:'Candy mix',   cols:['#ff4f8b','#ffd23f','#3fc1ff','#58d6b4','#8f7bff','#ff9a5c'], css:'conic-gradient(#ff4f8b,#ffd23f,#58d6b4,#3fc1ff,#8f7bff,#ff4f8b)'},
+  {id:'pink',   name:'Pink',  cols:['#ffb3c7','#ff8fb4','#ffc9d8']},
+  {id:'blue',   name:'Blue',  cols:['#a8d8ff','#7fbfff','#c9e6ff']},
+  {id:'mint',   name:'Mint',  cols:['#a8f0d0','#7fe0b8','#c9f7e3']},
+  {id:'lemon',  name:'Lemon', cols:['#fff0a0','#ffe066','#fff6c4']},
+  {id:'lilac',  name:'Lilac', cols:['#d2c0ff','#b89cff','#e6dcff']},
+  {id:'white',  name:'White', cols:['#ffffff','#f6f3ee','#fffaf4']},
+];
+// how each clicky bit sounds when it knocks the others
+const CLICKY_SND={ brick:{f:2100,mat:'plastic'}, petal:{f:2700,mat:'light'}, magic:{f:2400,mat:'chime'}, softtube:{f:900,mat:'soft'}, button:{f:1100,mat:'wood'} };
 const MAX_SCOOPS = 3, CAPACITY = 100;
 
-const S = { burst:false, pressure:0, blend:0, step:0, maxStep:0, core:true, mixin:'pop', coreColor:'#a8e6ff', fill:2, fillColor:'#ffffff', clarity:'clear', shimmer:'none', shimColor:'holo', glitCol:'mix', accCat:'all', accSel:'glitter', skin:0, scoops:[], popped:false };
+const S = { burst:false, pressure:0, blend:0, step:0, maxStep:0, core:true, mixin:'pop', coreColor:'#a8e6ff', fill:2, fillColor:'#ffffff', clarity:'clear', shimmer:'none', shimColor:'holo', glitCol:'mix', accCat:'all', accSel:'glitter', spoon:'m', itemCol:{}, scoopCost:[], skin:0, scoops:[], popped:false };
 
 /* ---------------- renderer ---------------- */
 const canvas=$('#c');
@@ -460,6 +483,32 @@ void main(){ vec4 t=texture2D(uMap,gl_PointCoord); gl_FragColor=vec4(mix(vCol,ve
 const glitterUniforms={uTime:{value:0},uSize:{value:120},uMap:{value:null}};
 const fgMat=new THREE.ShaderMaterial({uniforms:{uTime:glitterUniforms.uTime,uSize:{value:42},uMap:{value:SPARK},uOpacity:{value:1}},vertexShader:glitterVS,fragmentShader:glitterFS,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
 const fgPts=new THREE.Points(fgGeo,fgMat); fgPts.renderOrder=9; fgPts.visible=false; jig.add(fgPts);
+// clicky pieces: small merged geometries, drawn as one instanced mesh per scoop
+function mergeGeos(parts){ let n=0; const ps=parts.map(([g,m])=>{ const q=g.index?g.toNonIndexed():g; if(m) q.applyMatrix4(m); q.computeVertexNormals(); n+=q.attributes.position.count; return q; });
+  const pos=new Float32Array(n*3), nor=new Float32Array(n*3); let o=0; for(const q of ps){ pos.set(q.attributes.position.array,o*3); nor.set(q.attributes.normal.array,o*3); o+=q.attributes.position.count; }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.BufferAttribute(nor,3)); g.computeBoundingSphere(); return g; }
+const _M=(x,y,z,rx=0)=>new THREE.Matrix4().makeRotationX(rx).setPosition(x,y,z);
+function starShape(N,ro,ri){ const sh=new THREE.Shape(); for(let i=0;i<=N*2;i++){ const a=i/(N*2)*Math.PI*2+Math.PI/2, r=i%2?ri:ro; i?sh.lineTo(Math.cos(a)*r,Math.sin(a)*r):sh.moveTo(Math.cos(a)*r,Math.sin(a)*r); } return sh; }
+const CLICKY_GEO={
+  brick:(()=>{ const parts=[[new THREE.BoxGeometry(1,.6,.62)]]; for(const x of [-.25,.25]) for(const z of [-.15,.15]) parts.push([new THREE.CylinderGeometry(.14,.14,.16,10),_M(x,.36,z)]); return mergeGeos(parts); })(),
+  petal:(()=>{ const sh=new THREE.Shape(); for(let i=0;i<=80;i++){ const a=i/80*Math.PI*2, r=.32+.2*Math.pow(Math.abs(Math.cos(a*2.5)),.6); i?sh.lineTo(Math.cos(a)*r,Math.sin(a)*r):sh.moveTo(Math.cos(a)*r,Math.sin(a)*r); }
+    const g=new THREE.ExtrudeGeometry(sh,{depth:.28,bevelEnabled:true,bevelSize:.05,bevelThickness:.05,bevelSegments:1}); g.translate(0,0,-.14); return mergeGeos([[g],[new THREE.CylinderGeometry(.16,.16,.12,12),_M(0,0,.2,Math.PI/2)]]); })(),
+  magic:(()=>{ const disc=new THREE.CylinderGeometry(.5,.5,.22,24); const ring=new THREE.TorusGeometry(.4,.04,6,28);
+    const st=new THREE.ExtrudeGeometry(starShape(6,.34,.17),{depth:.06,bevelEnabled:false});
+    return mergeGeos([[disc,_M(0,0,0,Math.PI/2)],[ring,_M(0,0,.12)],[st,_M(0,0,.1)]]); })(),
+  softtube:(()=>{ const prof=[[.2,-.5],[.34,-.5],[.36,-.44],[.36,.44],[.34,.5],[.2,.5],[.2,-.5]].map(([x,y])=>new THREE.Vector2(x,y)); return mergeGeos([[new THREE.LatheGeometry(prof,16)]]); })(),
+  button:(()=>{ const sh=new THREE.Shape(); sh.absarc(0,0,.5,0,Math.PI*2,false); for(const [x,y] of [[-.12,-.12],[.12,-.12],[-.12,.12],[.12,.12]]){ const h=new THREE.Path(); h.absarc(x,y,.065,0,Math.PI*2,true); sh.holes.push(h); }
+    const g=new THREE.ExtrudeGeometry(sh,{depth:.14,bevelEnabled:true,bevelSize:.05,bevelThickness:.05,bevelSegments:2,curveSegments:20}); g.translate(0,0,-.07);
+    return mergeGeos([[g],[new THREE.TorusGeometry(.42,.05,6,28),_M(0,0,.1)]]); })(),
+};
+const CLICKY_MAT={
+  brick:new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.18,clearcoat:1,clearcoatRoughness:.08,emissive:0xffffff,emissiveIntensity:.08}),
+  petal:new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.22,clearcoat:1,sheen:.6,sheenColor:new THREE.Color('#ffffff'),emissive:0xffffff,emissiveIntensity:.08}),
+  magic:new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.12,metalness:.25,clearcoat:1,iridescence:.7,iridescenceIOR:1.6,emissive:0xffffff,emissiveIntensity:.08}),
+  softtube:new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.35,transparent:true,opacity:.92,clearcoat:.6,emissive:0xffffff,emissiveIntensity:.06,side:THREE.DoubleSide}),
+  button:new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.28,clearcoat:1,clearcoatRoughness:.1,emissive:0xffffff,emissiveIntensity:.06}),
+};
+const CLICKY_SIZE={brick:[.07,.09], petal:[.075,.095], magic:[.07,.09], softtube:[.065,.085], button:[.07,.095]};
 // sequin / glitter flakes: little flat hexagons, metallic and iridescent, so they flash as the ball turns
 const FLAKE_GEO=new THREE.CircleGeometry(1,6);
 const FLAKE_MAT=new THREE.MeshPhysicalMaterial({color:0xffffff,metalness:.45,roughness:.12,iridescence:1,iridescenceIOR:1.8,iridescenceThicknessRange:[200,700],side:THREE.DoubleSide,emissive:0xffffff,emissiveIntensity:.18,envMapIntensity:2.2});
@@ -477,6 +526,10 @@ const GLITTER_COLS=[
 ];
 // add-ins with their own colours: each lists its options and where the choice is kept (more can be added here)
 const ITEM_COLORS={ glitter:{label:'Glitter in', opts:()=>GLITTER_COLS, get:()=>S.glitCol, set:v=>{S.glitCol=v;}} };
+for(const a of ACC) if(a.clicky) ITEM_COLORS[a.id]={label:'Colour', opts:()=>CLICKY_COLS, get:()=>S.itemCol[a.id]||'macaron', set:v=>{S.itemCol[a.id]=v;}};
+const isClicky=k=>!!(ACC.find(a=>a.id===k)||{}).clicky;
+const maxScoops=k=>isClicky(k)?CLICKY_MAX:MAX_SCOOPS;
+const scoopCostOf=k=>isClicky(k)?SPOONS[S.spoon].cost:ACC.find(a=>a.id===k).cost;
 function glitterCols(){ return (GLITTER_COLS.find(g=>g.id===S.glitCol)||GLITTER_COLS[0]).cols; }
 // items pressed against the inside of the skin, facing out (like the snowflakes and penguins in real balls)
 const _lm=new THREE.Matrix4(), _o=new THREE.Vector3(), _up=new THREE.Vector3(0,1,0);
@@ -497,9 +550,17 @@ function surfaceSpot(){
   return new THREE.Vector3().randomDirection().setLength(SURFACE_R);
 }
 function addScoop(kind){
-  const A=ACC.find(a=>a.id===kind); const scoopId=S.scoops.length; S.scoops.push(kind);
+  const A=ACC.find(a=>a.id===kind); const scoopId=S.scoops.length; S.scoops.push(kind); S.scoopCost.push(scoopCostOf(kind));
   const minR=(S.core?CORE_R+.12:.1);
-  if(kind==='glitter'){
+  if(A.clicky){
+    const N=SPOONS[S.spoon].n, cols=CLICKY_COLS.find(c=>c.id===(S.itemCol[kind]||'macaron')).cols, [s0,s1]=CLICKY_SIZE[kind];
+    const mesh=new THREE.InstancedMesh(CLICKY_GEO[kind],CLICKY_MAT[kind],N); const p0=[], q=[], sc=[];
+    for(let i=0;i<N;i++){ const surf=Math.random()<.3; const v=surf? new THREE.Vector3().randomDirection().multiplyScalar(R*.93) : new THREE.Vector3().randomDirection().multiplyScalar(Math.cbrt(rnd(.05,1))*FR*.9);
+      if(!surf && v.length()<minR) v.setLength(minR+rnd(0,.15));
+      p0.push(v); q.push(surf? faceOut(v,rnd(0,6.3)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(-.6,.6),rnd(-.6,.6),0))) : new THREE.Quaternion().random()); sc.push(rnd(s0,s1));
+      mesh.setColorAt(i,new THREE.Color(pick(cols))); }
+    mesh.instanceColor.needsUpdate=true; mesh.renderOrder=8; accGroup.add(mesh); glitterPts.push({mesh,p0,q,sc,scoop:scoopId,born:performance.now(),clicky:kind});
+  } else if(kind==='glitter'){
     const mesh=new THREE.InstancedMesh(FLAKE_GEO,FLAKE_MAT,A.n); const p0=[], q=[], sc=[]; const gc=glitterCols();
     for(let i=0;i<A.n;i++){ const surf=Math.random()<.35; const v=surf? new THREE.Vector3().randomDirection().multiplyScalar(SURFACE_R) : new THREE.Vector3().randomDirection().multiplyScalar(Math.cbrt(rnd(.03,1))*FR*.93);
       p0.push(v); q.push(surf? faceOut(v,rnd(0,6.3)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(-.5,.5),rnd(-.5,.5),0))) : new THREE.Quaternion().random()); sc.push(rnd(.018,.034));
@@ -521,12 +582,12 @@ function addScoop(kind){
 }
 function removeLastScoop(){
   const id=S.scoops.length-1; if(id<0) return;
-  S.scoops.pop();
+  S.scoops.pop(); S.scoopCost.pop();
   items=items.filter(it=>{ if(it.scoop===id){ accGroup.remove(it.obj); it.obj.traverse(o=>{o.geometry&&o.geometry.dispose();}); return false;} return true; });
   for(let i=glitterPts.length-1;i>=0;i--) if(glitterPts[i].scoop===id){ accGroup.remove(glitterPts[i].mesh); glitterPts[i].mesh.dispose(); glitterPts.splice(i,1); }
   dirty=true;
 }
-function fullness(){ return S.scoops.reduce((s,k)=>s+ACC.find(a=>a.id===k).cost,0); }
+function fullness(){ return S.scoopCost.reduce((s,c)=>s+c,0); }
 function scoopsOf(k){ return S.scoops.filter(x=>x===k).length; }
 
 /* ---------------- geometry update ---------------- */
@@ -586,6 +647,17 @@ function clacks(){
         SND.play('clack',{f,amt:clamp(.25+sp*.35,.25,1),pan:clamp((a.obj.position.x+b.obj.position.x)/(2*R),-1,1)*.5,double:Math.random()<.3,gap:.03}); } }
     else if(!hit&&d>(a.rad+b.rad)*.68) touching.delete(key);
   }
+}
+// clicky bits rattle while the ball is being worked: the busier the squeeze and the more pieces, the denser the clicks
+let rattleAcc=0, lastSq=0;
+function rattle(dt){
+  const cl=glitterPts.filter(g=>g.clicky); const dSq=Math.abs(squeeze-lastSq)/Math.max(dt,1e-3); lastSq=squeeze;
+  if(!cl.length||dt<=0) return;
+  const pieces=cl.reduce((n,g)=>n+g.p0.length,0);
+  const act=clamp(dSq*.55+Math.abs(jv)*.12+(holding()?.12:0),0,1.4);
+  rattleAcc+=dt*act*Math.min(18,3+pieces*.12);
+  while(rattleAcc>=1){ rattleAcc-=1; let r=Math.random()*pieces, g=cl[0]; for(const c of cl){ r-=c.p0.length; if(r<=0){ g=c; break; } }
+    const snd=CLICKY_SND[g.clicky]; SND.play('clack',{f:snd.f,mat:snd.mat,amt:clamp(.25+act*.45,.25,1),pan:rnd(-.5,.5),double:Math.random()<.35,gap:.025}); }
 }
 function updateItems(dt){
   let moving=false;
@@ -968,16 +1040,19 @@ function hScroll(el){
   edges();
 }
 hScroll($('#acc')); hScroll($('#accTabs')); hScroll($('#accColSw'));
+$$('#accSpoon button').forEach(b=>b.addEventListener('click',()=>{ S.spoon=b.dataset.v; renderAcc(); SND.play('select',{i:'sml'.indexOf(b.dataset.v)+1}); }));
 function renderAcc(){
   $('#accTabs').innerHTML=CATS.map(c=>`<button role="tab" data-c="${c.id}" class="${c.id===S.accCat?'on':''}">${c.name}</button>`).join('');
   $$('#accTabs button').forEach(b=>b.addEventListener('click',()=>{ S.accCat=b.dataset.c; renderAcc(); $('#acc').scrollLeft=0; SND.play('tap'); }));
   const list=ACC.filter(a=>S.accCat==='all'||a.cat.includes(S.accCat));
   const sl=$('#acc').scrollLeft;
-  $('#acc').innerHTML=list.map(a=>{ const n=scoopsOf(a.id); return `<button data-k="${a.id}" class="${n>=MAX_SCOOPS?'max':''} ${a.id===S.accSel?'sel':''}" title="${a.name}"><span class="e">${a.e}</span>${a.name}${ITEM_COLORS[a.id]?'<span class="cd"></span>':''}${n?`<span class="n">${n}/${MAX_SCOOPS}</span>`:''}</button>`; }).join('');
+  $('#acc').innerHTML=list.map(a=>{ const n=scoopsOf(a.id), mx=maxScoops(a.id); return `<button data-k="${a.id}" class="${n>=mx?'max':''} ${a.id===S.accSel?'sel':''}" title="${a.name}"><span class="e">${a.e}</span>${a.name}${ITEM_COLORS[a.id]?'<span class="cd"></span>':''}${n?`<span class="n">${n}/${mx}</span>`:''}</button>`; }).join('');
   $('#acc').scrollLeft=sl;
   $$('#acc button').forEach(b=>b.addEventListener('click',()=>{ S.accSel=b.dataset.k; tryScoop(b.dataset.k,b); }));
   // the picked add-in's own colours (only for add-ins that have them)
   const IC=ITEM_COLORS[S.accSel]; $('#accCol').style.visibility=IC?'visible':'hidden';
+  const ck=isClicky(S.accSel); $('#accSpoon').style.display=ck?'':'none'; $('#accColLbl').style.display=ck?'none':'';
+  $$('#accSpoon button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.spoon));
   if(IC){ $('#accColLbl').textContent=IC.label; const cur=IC.get();
     $('#accColSw').innerHTML=IC.opts().map(g=>`<button class="sw ${g.id===cur?'on':''}" data-g="${g.id}" title="${g.name}" aria-label="${g.name}" style="background:${g.css||`linear-gradient(135deg,${g.cols[1]},${g.cols[0]} 55%,${g.cols[2]})`}"></button>`).join('');
     $$('#accColSw .sw').forEach((el,i)=>el.addEventListener('click',()=>{ IC.set(el.dataset.g); renderAcc(); SND.play('select',{i:i+1}); })); }
@@ -987,8 +1062,8 @@ function renderAcc(){
 }
 function tryScoop(k,btn){
   const A=ACC.find(a=>a.id===k);
-  if(scoopsOf(k)>=MAX_SCOOPS){ nope(btn,`that's enough ${A.name.toLowerCase()}`); return; }
-  if(fullness()+A.cost>CAPACITY){ nope(btn,'too full, keep it pretty!'); return; }
+  if(scoopsOf(k)>=maxScoops(k)){ nope(btn,`that's enough ${A.name.toLowerCase()}`); return; }
+  if(fullness()+scoopCostOf(k)>CAPACITY){ nope(btn,'too full, keep it pretty!'); return; }
   const sp=$('#spoon'); sp.classList.remove('go'); void sp.offsetWidth; sp.textContent='🥄'; sp.classList.add('go');
   SND.play('scoop',{pan:(Math.random()-.5)*.4}); addScoop(k); renderAcc(); jv+=.25;
 }
@@ -1048,7 +1123,7 @@ function tick(now){
   jv+=(-120*jw-8*jv)*dt; jw+=jv*dt*.06; jig.scale.set(1-jw*.5,1+jw,1-jw*.5); updateSquash(); updateHands(dt);
   camD+=(camDist*ZOOM.k-camD)*Math.min(1,dt*4); camera.position.set(0,camD*.2,camD*.98); camera.lookAt(0,0,0);
   glitterUniforms.uTime.value=now/1000; glitterUniforms.uSize.value=75*renderer.getPixelRatio(); fgMat.uniforms.uSize.value=42*renderer.getPixelRatio();
-  updateDents(dt); updateShards(dt); updateBloom(dt); updateOoze(dt); updateSplats(dt); updateItems(dt); updateGeometry();
+  updateDents(dt); updateShards(dt); updateBloom(dt); updateOoze(dt); updateSplats(dt); updateItems(dt); rattle(dt); updateGeometry();
   draw(); requestAnimationFrame(tick);
 }
 sync(); applyState(); layout(); goStep(0); $('#hint').style.opacity=0;
