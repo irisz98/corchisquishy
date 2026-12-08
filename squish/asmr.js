@@ -91,6 +91,15 @@ function body(c, dest, t, dur, { lo = 220, hi = 520, amp = 1, thump = 80, thumpA
 }
 function stereo(c, dest, p) { return pan(c, dest, p); }
 
+// clicky add-in materials: clicks per knock, click length and spacing (ms), click colour (band-pass Hz, Q),
+// goo damping (low-pass), a low body knock, optional faint ring / rubber squeak, and a level trim measured offline
+const CLICKY_K = {
+  brick:    { n: [4, 7],  ms: [3, 7],   gap: [6, 16],  bp: 1050, q: .8,  lp: 3000, tail: .7,  body: 320, bodyAmp: .1,  bodyLen: .03,  g: 1.1 },
+  petal:    { n: [6, 10], ms: [2, 5],   gap: [4, 10],  bp: 1450, q: .9,  lp: 3600, tail: .6,  body: 0,   g: 1.1 },
+  magic:    { n: [2, 3],  ms: [5, 9],   gap: [12, 25], bp: 1100, q: .8,  lp: 3600, tail: .55, body: 300, bodyAmp: .12, bodyLen: .035, ring: 1900, g: 1.0 },
+  softtube: { n: [1, 2],  ms: [10, 18], gap: [20, 35], bp: 600,  q: .7,  lp: 1400, tail: .5,  body: 220, bodyAmp: .16, bodyLen: .05,  squeak: true, g: 1.1 },
+  button:   { n: [2, 3],  ms: [4, 7],   gap: [18, 30], bp: 950,  q: 1.2, lp: 3000, tail: .8,  body: 520, bodyAmp: .1,  bodyLen: .02,  g: 1.6 },
+};
 // ---------- recipes ----------
 // fn(c, dest, t, p): p.amt (0..1 strength), p.short (gesture grain), p.i (index for pitched UI), p.dir
 const PENTA = [784, 880, 1047, 1175, 1319, 1568, 1760];
@@ -146,6 +155,22 @@ export const R = {
                if (m !== 'soft') tack(c, d, tt, f * (m === 'wood' ? 1.2 : 1.6), (m === 'wood' ? .07 : .1) * a, .006);
                if (m === 'chime' && !i) { const o2 = c.createOscillator(); o2.frequency.value = f * 2.4; const g2 = c.createGain();
                  g2.gain.setValueAtTime(.0001, tt); g2.gain.exponentialRampToValueAtTime(.035, tt + .003); g2.gain.exponentialRampToValueAtTime(.0001, tt + .16); chain(o2, g2, d); o2.start(tt); o2.stop(tt + .18); } } } },
+  // clicky add-ins grinding against each other inside the goo: not a pitched beep but a tiny crunch,
+  // a cluster of dry noise clicks, low-passed because the filling damps the highs. p.kind picks the material:
+  // brick (hollow ABS, studs catch: crunchy cluster + hollow knock), petal (thin ABS: lighter, crispier rustle),
+  // magic (thick acrylic disc: fewer, flatter clacks with a faint glassy ring), softtube (soft PVC: muffled rubbery tok),
+  // button (resin, two flat faces: dry woody tok-tok)
+  clicky:  { tier: 'ui', fn: (c, d, t, p) => { const K = CLICKY_K[p.kind] || CLICKY_K.brick, a = p.amt ?? .5;
+             const out = biq(c, 'lowpass', K.lp, .5), g = c.createGain(); g.gain.value = K.g; chain(g, out, d);
+             const n = Math.max(1, Math.round(rnd(K.n[0], K.n[1]) * (.75 + .5 * a))); let tt = t;
+             for (let i = 0; i < n; i++) { hiss(c, g, tt, rnd(K.ms[0], K.ms[1]) / 1000, [biq(c, 'bandpass', K.bp * rnd(.8, 1.25), K.q)], [[0, 1], [.15, .55], [1, 0]], rnd(.55, 1) * (i ? K.tail : 1) * 1.6);
+               tt += rnd(K.gap[0], K.gap[1]) / 1000; }
+             if (K.body) { const o = c.createOscillator(); o.frequency.setValueAtTime(K.body * 1.15, t); o.frequency.exponentialRampToValueAtTime(K.body * .85, t + .03); const bg = c.createGain();
+               bg.gain.setValueAtTime(.0001, t); bg.gain.exponentialRampToValueAtTime(K.bodyAmp, t + .002); bg.gain.exponentialRampToValueAtTime(.0001, t + K.bodyLen); chain(o, bg, g); o.start(t); o.stop(t + K.bodyLen + .01); }
+             if (K.ring) { const o = c.createOscillator(); o.frequency.value = K.ring * rnd(.97, 1.03); const rg = c.createGain();
+               rg.gain.setValueAtTime(.0001, t); rg.gain.exponentialRampToValueAtTime(.018, t + .002); rg.gain.exponentialRampToValueAtTime(.0001, t + .07); chain(o, rg, g); o.start(t); o.stop(t + .08); }
+             if (K.squeak) { const bp = biq(c, 'bandpass', 700, 6); bp.frequency.setValueAtTime(700, t); bp.frequency.linearRampToValueAtTime(1250, t + .05);
+               hiss(c, g, t + .004, .055, [bp], [[0, 0], [.3, 1], [1, 0]], .5); } } },
   blocks:  { tier: 'mat', fn: (c, d, t, p) => { const n = p.short ? 2 + (Math.random() * 2 | 0) : 4 + (Math.random() * 3 | 0);
              for (let i = 0; i < n; i++) { const tt = t + i * rnd(.025, .06), f = rnd(1300, 2400); const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = f;
                const g = c.createGain(); g.gain.setValueAtTime(.0001, tt); g.gain.exponentialRampToValueAtTime(rnd(.08, .16), tt + .002); g.gain.exponentialRampToValueAtTime(.0001, tt + .03);
@@ -176,7 +201,7 @@ export const R = {
 };
 
 // calibration gains (linear) measured by calibrate(): bring each recipe to its tier's loudness
-export let CAL = {"clack":1.0,"tap":0.4948,"step":0.2733,"select":0.5945,"scoop":0.1218,"undo":0.433,"nope":0.3368,"shutter":0.3449,"start":0.3499,"seal":0.2387,"drip":0.4567,"dipIn":0.1367,"dipOut":0.4178,"crack":0.1213,"shatter":0.1413,"clay":0.1395,"vaseline":0.1576,"flour":0.1425,"coconut":0.1499,"blocks":0.6447,"peel":0.4894,"ballVaseline":0.1669,"slush":0.1329,"slime":0.2289,"stretch":0.2954,"coreCrack":0.1296,"coreBurst":0.1785,"perlite":0.1109,"pop":0.4737,"knead":0.1237};
+export let CAL = {"clicky":0.3,"clack":1.0,"tap":0.4948,"step":0.2733,"select":0.5945,"scoop":0.1218,"undo":0.433,"nope":0.3368,"shutter":0.3449,"start":0.3499,"seal":0.2387,"drip":0.4567,"dipIn":0.1367,"dipOut":0.4178,"crack":0.1213,"shatter":0.1413,"clay":0.1395,"vaseline":0.1576,"flour":0.1425,"coconut":0.1499,"blocks":0.6447,"peel":0.4894,"ballVaseline":0.1669,"slush":0.1329,"slime":0.2289,"stretch":0.2954,"coreCrack":0.1296,"coreBurst":0.1785,"perlite":0.1109,"pop":0.4737,"knead":0.1237};
 
 // ---------- runtime ----------
 let ctx = null, bus = null;

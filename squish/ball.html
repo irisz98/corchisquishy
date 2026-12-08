@@ -236,8 +236,8 @@ const ACC = [
   {id:'button',  name:'Buttons', e:'🔘', clicky:true, cat:['clicky']},
 ];
 // spoon sizes for clicky bits: pieces per scoop and how much room they take
-// real scale: pieces are ~1 cm in a 6.5 cm ball, so three big spoons fill it (that's how clicky balls look)
-const SPOONS={ s:{label:'S', n:5, cost:12}, m:{label:'M', n:10, cost:22}, l:{label:'L', n:16, cost:33} };
+// real scale: pieces are a little smaller than 1 cm in a 6.5 cm ball, so three big spoons fill it (that's how clicky balls look)
+const SPOONS={ s:{label:'S', n:10, cost:12}, m:{label:'M', n:20, cost:22}, l:{label:'L', n:32, cost:33} };
 const CLICKY_MAX=5;
 const CLICKY_COLS=[
   {id:'macaron',name:'Macaron mix', cols:['#ffb3c7','#b8dcff','#c9f2d9','#fff0a8','#dccbff','#ffd2b0'], css:'conic-gradient(#ffb3c7,#fff0a8,#c9f2d9,#b8dcff,#dccbff,#ffb3c7)'},
@@ -249,8 +249,6 @@ const CLICKY_COLS=[
   {id:'lilac',  name:'Lilac', cols:['#d2c0ff','#b89cff','#e6dcff']},
   {id:'white',  name:'White', cols:['#ffffff','#f6f3ee','#fffaf4']},
 ];
-// how each clicky bit sounds when it knocks the others
-const CLICKY_SND={ brick:{f:2100,mat:'plastic'}, petal:{f:2700,mat:'light'}, magic:{f:2400,mat:'chime'}, softtube:{f:900,mat:'soft'}, button:{f:1100,mat:'wood'} };
 const MAX_SCOOPS = 3, CAPACITY = 100;
 
 const S = { burst:false, pressure:0, blend:0, step:0, maxStep:0, core:true, mixin:'pop', coreColor:'#a8e6ff', fill:2, fillColor:'#ffffff', clarity:'clear', shimmer:'none', shimColor:'holo', glitCol:'mix', accCat:'all', accSel:'glitter', spoon:'m', itemCol:{}, scoopCost:[], skin:0, scoops:[], popped:false };
@@ -552,7 +550,7 @@ const CLICKY_MAT={
   softtube:new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.35,transparent:true,opacity:.92,clearcoat:.6,emissive:0xffffff,emissiveIntensity:.06,side:THREE.DoubleSide}),
   button:new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.28,clearcoat:1,clearcoatRoughness:.1,emissive:0xffffff,emissiveIntensity:.06}),
 };
-const CLICKY_SIZE={brick:[.33,.37], petal:[.34,.38], magic:[.31,.35], softtube:[.34,.38], button:[.3,.34]};
+const CLICKY_SIZE={brick:[.16,.19], petal:[.17,.2], magic:[.16,.19], softtube:[.18,.21], button:[.15,.18]};   // about the size of the tree / Santa add-ins
 // sequin / glitter flakes: little flat hexagons, metallic and iridescent, so they flash as the ball turns
 const FLAKE_GEO=new THREE.CircleGeometry(1,6);
 const FLAKE_MAT=new THREE.MeshPhysicalMaterial({color:0xffffff,metalness:.45,roughness:.12,iridescence:1,iridescenceIOR:1.8,iridescenceThicknessRange:[200,700],side:THREE.DoubleSide,emissive:0xffffff,emissiveIntensity:.18,envMapIntensity:2.2});
@@ -711,7 +709,7 @@ function rattle(dt){
   const act=clamp(dSq*.55+Math.abs(jv)*.12+(holding()?.12:0),0,1.4);
   rattleAcc+=dt*act*Math.min(18,3+pieces*.12);
   while(rattleAcc>=1){ rattleAcc-=1; let r=Math.random()*pieces, g=cl[0]; for(const c of cl){ r-=c.p0.length; if(r<=0){ g=c; break; } }
-    const snd=CLICKY_SND[g.clicky]; SND.play('clack',{f:snd.f,mat:snd.mat,amt:clamp(.25+act*.45,.25,1),pan:rnd(-.5,.5),double:Math.random()<.35,gap:.025}); }
+    SND.play('clicky',{kind:g.clicky,amt:clamp(.25+act*.45,.25,1),pan:rnd(-.5,.5),gap:.03}); }
 }
 function updateItems(dt){
   let moving=false;
