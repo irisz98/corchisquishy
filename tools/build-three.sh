@@ -10,4 +10,7 @@ echo "export { $names } from 'three';" > "$work/entry.js"
 (cd "$work" && npm init -y >/dev/null && npm i -s three@0.170.0 esbuild@0.24 >/dev/null &&
  npx esbuild entry.js --bundle --format=esm --minify --target=es2019 --outfile=out.js --log-level=warning)
 cp "$work/out.js" squish/lib/three.custom.min.js
+# stamp the pages with the build's hash, so a phone never runs a new page against an old cached build
+v=$(sha1sum squish/lib/three.custom.min.js | cut -c1-8)
+sed -i -E "s#\./lib/three\.custom\.min\.js(\?v=[0-9a-f]+)?#./lib/three.custom.min.js?v=$v#g" squish/*.html
 echo "built squish/lib/three.custom.min.js ($(wc -c < squish/lib/three.custom.min.js) bytes)"
