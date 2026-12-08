@@ -7,8 +7,8 @@
 //  - Stereo: callers pass pan (-1 left … 1 right), e.g. which hand / where the finger is.
 //  - The master bus only has a gentle peak limiter, no heavy compression, so levels stay steady.
 
-export const TIER = { ui: -36, mat: -30, peak: -27 };   // target loudness, LUFS (momentary max)
-export const PEAK = { ui: -16, mat: -12, peak: -9 };    // peak ceilings, dBFS (before the master lift)
+export const TIER = { ui: -36, mat: -30, peak: -27, burst: -22 };   // target loudness, LUFS (momentary max)
+export const PEAK = { ui: -16, mat: -12, peak: -9, burst: -4 };    // peak ceilings, dBFS (before the master lift)
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const db = v => Math.pow(10, v / 20);
@@ -190,7 +190,12 @@ export const R = {
   stretch: { tier: 'mat', fn: (c, d, t, p) => { const a = p.amt ?? .5; squelch(c, d, t, .32, { f0: 500 + 500 * a, f1: 1300 + 900 * a, q: 9, flutter: .75, lp: 3200, amp: .8 });
              for (let i = 0; i < 2; i++) bubble(c, d, t + .1 + i * .08, rnd(1500, 2500), .07, .02, 1.3); } },
   coreCrack: { tier: 'mat', fn: (c, d, t, p) => { const a = p.amt ?? .5; crackle(c, d, t, .09 + .08 * a, { rate: 130 + 120 * a, clickMs: [.3, 1.2], hp: 1600, bp: [3400, .7], lp: 9000 }); } },
-  coreBurst: { tier: 'peak', fn: (c, d, t) => { R.shatter.fn(c, d, t); hiss(c, d, t + .02, .25, [biq(c, 'lowpass', 700, .7)], [[0, 1], [1, 0]], .6); } },
+  // the climax of the whole ball: the wax core gives way. Its own, louder tier: a deep thump you feel,
+  // the shell shattering, a wet burst of filling, then a few last bits of shell settling
+  coreBurst: { tier: 'burst', fn: (c, d, t) => { body(c, d, t, .38, { lo: 110, hi: 260, amp: 1.1, thump: 82, thumpAmp: .75 });
+             R.shatter.fn(c, d, t + .005); hiss(c, d, t + .02, .3, [biq(c, 'lowpass', 800, .7)], [[0, 1], [.3, .6], [1, 0]], .8);
+             squelch(c, d, t + .03, .32, { f0: 300, f1: 900, q: 4, flutter: .5 });
+             crackle(c, d, t + .22, .35, { rate: 40, clickMs: [.3, 1.4], hp: 1400, bp: [3000, .7], lp: 8000, amp: .45, curve: x => 1 - x }); } },
   perlite: { tier: 'mat', fn: (c, d, t, p) => { const k = p.short ? .6 : 1; crackle(c, stereo(c, d, -.25), t, .42 * k, { rate: 220, clickMs: [.2, .9], hp: 2200, bp: [4200, .6], lp: 8000, seedAmp: [.1, 1], curve: x => Math.sin(Math.PI * x) });
              crackle(c, stereo(c, d, .25), t + .01, .42 * k, { rate: 220, clickMs: [.2, .9], hp: 2200, bp: [3800, .6], lp: 8000, seedAmp: [.1, 1], curve: x => Math.sin(Math.PI * x) }); } },
   pop:     { tier: 'peak', fn: (c, d, t) => { bubble(c, d, t, 260, .45, .09, 2); hiss(c, d, t, .015, [biq(c, 'bandpass', 1500, 1)], [[0, 1], [1, 0]], .6);
@@ -201,7 +206,7 @@ export const R = {
 };
 
 // calibration gains (linear) measured by calibrate(): bring each recipe to its tier's loudness
-export let CAL = {"clicky":0.3,"clack":1.0,"tap":0.4948,"step":0.2733,"select":0.5945,"scoop":0.1218,"undo":0.433,"nope":0.3368,"shutter":0.3449,"start":0.3499,"seal":0.2387,"drip":0.4567,"dipIn":0.1367,"dipOut":0.4178,"crack":0.1213,"shatter":0.1413,"clay":0.1395,"vaseline":0.1576,"flour":0.1425,"coconut":0.1499,"blocks":0.6447,"peel":0.4894,"ballVaseline":0.1669,"slush":0.1329,"slime":0.2289,"stretch":0.2954,"coreCrack":0.1296,"coreBurst":0.1785,"perlite":0.1109,"pop":0.4737,"knead":0.1237};
+export let CAL = {"clicky":0.3,"clack":1.0,"tap":0.4948,"step":0.2733,"select":0.5945,"scoop":0.1218,"undo":0.433,"nope":0.3368,"shutter":0.3449,"start":0.3499,"seal":0.2387,"drip":0.4567,"dipIn":0.1367,"dipOut":0.4178,"crack":0.1213,"shatter":0.1413,"clay":0.1395,"vaseline":0.1576,"flour":0.1425,"coconut":0.1499,"blocks":0.6447,"peel":0.4894,"ballVaseline":0.1669,"slush":0.1329,"slime":0.2289,"stretch":0.2954,"coreCrack":0.1296,"coreBurst":0.2226,"perlite":0.1109,"pop":0.4737,"knead":0.1237};
 
 // ---------- runtime ----------
 let ctx = null, bus = null;
