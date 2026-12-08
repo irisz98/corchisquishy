@@ -140,7 +140,7 @@ const CORE_SW = ['#ffb3c6','#ff8fab','#ffd6a5','#fff1a8','#bfe0a8','#a8e6ff','#c
 const FILLS = [
   {id:'vaseline', name:'Vaseline', ico:'🫙', color:'#8fe3e6', clarity:'clear', op:.3, rough:.04, traits:['ultra glossy','slow & gooey','squelchy'], swatches:['#8fe3e6','#9fe8c0','#ffb3c7','#ff6b6b','#c9b8ff','#fff2c2','#ffffff'], depth:.5, rise:1.1, stretch:.55},
   {id:'slush', name:'Slushie', ico:'🍧', color:'#bfe3ff', clarity:'frost', op:.5, rough:.45, traits:['frosty & icy','crunchy squeeze','cold-looking'], swatches:['#bfe3ff','#ffc4dc','#d7c6ff','#c9f5d9','#fff1b5'], depth:.38, rise:2.2, stretch:.3},
-  {id:'slime', name:'Slime', ico:'🫧', color:'#ff9ecb', clarity:'milky', op:.66, rough:.08, traits:['stretchy','bouncy rebound','poppy sounds'], swatches:['#ff9ecb','#ffb38a','#b49bff','#7fd6ff','#8ff0c0','#ffd36e','#ff7a7a'], depth:.46, rise:3.2, stretch:1},
+  {id:'slime', name:'Slime', ico:'🫧', color:'#ff9ecb', clarity:'milky', op:.66, rough:.08, traits:['stretchy','bouncy rebound','poppy sounds'], swatches:['#ff9ecb','#ffb38a','#b49bff','#7fd6ff','#8ff0c0','#ffd36e','#ff7a7a','#ffffff'], depth:.46, rise:3.2, stretch:1},
 ];
 // how much of the core shows through: real refraction (transmission) + blur (roughness) + milkiness
 const CLARITY = {
@@ -185,6 +185,10 @@ const S = { burst:false, pressure:0, blend:0, step:0, maxStep:0, core:true, mixi
 /* ---------------- renderer ---------------- */
 const canvas=$('#c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
+// The canvas is see-through (the page gradient shows behind it), but three.js would then show plain white
+// through the jelly. Clear to transparent ourselves, and give the refraction pass the page's own tint instead.
+renderer.autoClear=false; const PAGE_TINT=new THREE.Color('#fbf8fd');
+function draw(){ renderer.setClearColor(0x000000,0); renderer.clear(); renderer.setClearColor(PAGE_TINT,1); renderer.render(scene,camera); }
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
 const scene=new THREE.Scene();
@@ -426,8 +430,11 @@ function addScoop(kind){
       const obj=makeItem(kind); obj.scale.setScalar(ITEM_SCALE[kind]||1.35); const surf=Math.random()<(SURFACE_P[kind]||0);
       const p0=surf? surfaceSpot() : randomSpot(minR);
       if(surf) obj.quaternion.copy(faceOut(p0, kind==='gummy'? rnd(-.35,.35) : rnd(0,6.3))); else obj.quaternion.random();
+      // how far the item reaches from its centre: keeps it inside the skin at rest and while squeezed
+      obj.updateMatrixWorld(true); const rad=new THREE.Box3().setFromObject(obj).getBoundingSphere(new THREE.Sphere()).radius;
+      if(!surf) p0.setLength(Math.min(p0.length(), R*.96-rad));
       obj.traverse(o=>{ if(o.isMesh) o.renderOrder=8; }); accGroup.add(obj);
-      items.push({obj,p0,kind,surf,scoop:scoopId,drop:rnd(0,.35),t:0, wob:new THREE.Vector3(), wv:new THREE.Vector3()});
+      items.push({obj,p0,kind,surf,rad,scoop:scoopId,drop:rnd(0,.35),t:0, wob:new THREE.Vector3(), wv:new THREE.Vector3()});
     }
   }
   dirty=true;
@@ -468,6 +475,22 @@ function updateGeometry(){
     if(fgPts.visible){ for(let i=0;i<FG_N;i++){ const p=fg0[i]; displaceInto(p.x,p.y,p.z,tv); fgPos[i*3]=tv.x; fgPos[i*3+1]=tv.y; fgPos[i*3+2]=tv.z; } fgGeo.attributes.position.needsUpdate=true; fgGeo.computeBoundingSphere(); } }
   for(const s of splats){ displaceInto(s.p.x,s.p.y,s.p.z,tv); s.m.position.copy(tv); }
 }
+// Add-ins may be squeezed inward but never poke out through the skin: check the item's centre and rim
+// against where the (dented) skin actually is, and push it back in, killing the outward speed.
+const _n=new THREE.Vector3(), _sk=new THREE.Vector3(), _kq=new THREE.Vector3(), _ax=new THREE.Vector3(), _ay=new THREE.Vector3(), _rim=new THREE.Vector3();
+const RIM=[[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,-.7],[.7,-.7],[-.7,.7]];
+function skinAt(dir,out){ _kq.copy(dir).setLength(R); return displaceInto(_kq.x,_kq.y,_kq.z,out,true); }
+function keepInside(it){
+  const cur=it.obj.position, gap=.025;
+  // centre: the out-of-plane reach (thin for flat items lying on the skin, full radius otherwise)
+  const reach=it.surf? .045 : it.rad;
+  skinAt(it.p0,_sk); _n.copy(_sk).normalize(); let over=cur.dot(_n)-(_sk.length()-reach-gap);
+  // rim of flat surface items: the skin can dent under an edge
+  if(it.surf){ _ax.set(1,0,0).applyQuaternion(it.obj.quaternion); _ay.set(0,1,0).applyQuaternion(it.obj.quaternion);
+    for(const [a,b] of RIM){ _rim.copy(cur).addScaledVector(_ax,a*it.rad*.85).addScaledVector(_ay,b*it.rad*.85);
+      skinAt(_rim,_sk); const m=_sk.length(); over=Math.max(over,_rim.dot(_kq.copy(_sk).divideScalar(m))-(m-.03-gap)); } }
+  if(over>0){ cur.addScaledVector(_n,-over); const vn=it.wv.dot(_n); if(vn>0) it.wv.addScaledVector(_n,-vn); }
+}
 function updateItems(dt){
   let moving=false;
   for(const it of items){
@@ -480,6 +503,7 @@ function updateItems(dt){
     it.wv.addScaledVector(new THREE.Vector3().subVectors(target,cur),dt*60).multiplyScalar(Math.pow(.02,dt));
     cur.addScaledVector(it.wv,dt);
     if(!it.surf) it.obj.rotation.x+=it.wv.length()*dt*2;
+    keepInside(it);
     if(it.wv.lengthSq()>1e-5) moving=true;
   }
   for(const g of glitterPts){ if(performance.now()-g.born<450) { dirty=true; moving=true; } }
@@ -525,7 +549,7 @@ function updateFillLook(){
   for(let i=0;i<fillNoise.length;i++){
     const streak=clamp((b*1.7-fillNoise[i])*3,0,1)*.7;     // marbled swirls first...
     const m=lerp(streak,.58,uni);                            // ...then evenly mixed
-    _fc.copy(fillBase).lerp(_cc,m); _fc.getHSL(_hsl); _fc.setHSL(_hsl.h, Math.max(_hsl.s, satMax*.9), Math.min(_hsl.l,.78));
+    _fc.copy(fillBase).lerp(_cc,m); _fc.getHSL(_hsl); _fc.setHSL(_hsl.h, Math.max(_hsl.s, satMax*.9*Math.min(1,m*3)), Math.min(_hsl.l,m>.01?.78:1));
     _fc.lerp(_white, lift*(1-m));                                   // jelly is tinted, not painted: the colour deepens with thickness instead
     if(mica) _fc.lerp(_mc, Math.max(0,fillNoise[i]-.5)*.5);          // pearly mica swirls
     fillCols[i*3]=_fc.r; fillCols[i*3+1]=_fc.g; fillCols[i*3+2]=_fc.b;
@@ -805,8 +829,8 @@ function sync(){
   $('#shimSw').style.display=(ns||S.shimmer==='none')?'none':'';
   $('#shimSw').innerHTML=SHIMMER.map(x=>`<button class="sw ${x.id===S.shimColor?'on':''}" data-c="${x.id}" title="${x.name}" style="background:${x.holo?'conic-gradient(#ffb3d9,#b8c4ff,#a8f0ff,#fff3a8,#ffb3d9)':x.c}"></button>`).join('');
   $$('#shimSw .sw').forEach((el,i)=>el.addEventListener('click',()=>{ S.shimColor=el.dataset.c; sync(); applyState(); SND.play('select',{i:i+2}); }));
-  const cur=currentFillColor(); $('#fillSw').innerHTML=F.swatches.map(c=>`<button class="sw ${c===cur?'on':''}" data-c="${c}" style="background:${c}"></button>`).join('');
-  $$('#fillSw .sw').forEach(el=>el.addEventListener('click',()=>{ S.fillColor=el.dataset.c; S.popped=false; sync(); applyState(); SND.play('select',{i:F.swatches.indexOf(el.dataset.c)+1}); }));
+  const cur=currentFillColor(); $('#fillSw').innerHTML=F.swatches.map(c=>c==='#ffffff'?`<button class="sw ${c===cur?'on':''}" data-c="${c}" title="Clear (no colour)" aria-label="Clear" style="background:linear-gradient(135deg,#ffffff 0%,#eef4fb 45%,#ffffff 55%,#e6eef8 100%);box-shadow:inset 0 0 0 1.5px #d6dfeb"></button>`:`<button class="sw ${c===cur?'on':''}" data-c="${c}" style="background:${c}"></button>`).join('');
+  $$('#fillSw .sw').forEach(el=>el.addEventListener('click',()=>{ S.fillColor=el.dataset.c; S.popped=false; if(el.dataset.c==='#ffffff'&&!S.clarity&&F.id!=='slush') S.clarity='clear'; sync(); applyState(); SND.play('select',{i:F.swatches.indexOf(el.dataset.c)+1}); }));
   // step 3
   renderAcc();
   // step 4
@@ -853,7 +877,7 @@ $('#shareShot').addEventListener('click',async()=>{ if(!shotBlob) return; const 
   else { const a=document.createElement('a'); a.href=URL.createObjectURL(shotBlob); a.download='handmade-ball.png'; a.click(); } });
 const LOGO=new Image(); LOGO.src='brand/corchi-logo-256.png';
 function savePhoto(){
-  SND.play('shutter'); renderer.render(scene,camera);
+  SND.play('shutter'); draw();
   const W=1080,H=1350,c=document.createElement('canvas'); c.width=W;c.height=H; const g=c.getContext('2d');
   const bg=g.createLinearGradient(0,0,W,H); bg.addColorStop(0,'#e3f1ff'); bg.addColorStop(.55,'#f3ecff'); bg.addColorStop(1,'#ffe3f0'); g.fillStyle=bg; g.fillRect(0,0,W,H);
   const src=renderer.domElement,sw=src.width,sh=src.height,ph=panelH()*renderer.getPixelRatio(); const vis=sh-ph,side=Math.min(sw,vis)*.92,sx=(sw-side)/2,sy=Math.max(0,(vis-side)/2);
@@ -888,7 +912,7 @@ function tick(now){
   camD+=(camDist*ZOOM.k-camD)*Math.min(1,dt*4); camera.position.set(0,camD*.2,camD*.98); camera.lookAt(0,0,0);
   glitterUniforms.uTime.value=now/1000; glitterUniforms.uSize.value=75*renderer.getPixelRatio(); fgMat.uniforms.uSize.value=42*renderer.getPixelRatio();
   updateDents(dt); updateShards(dt); updateBloom(dt); updateOoze(dt); updateSplats(dt); updateItems(dt); updateGeometry();
-  renderer.render(scene,camera); requestAnimationFrame(tick);
+  draw(); requestAnimationFrame(tick);
 }
 sync(); applyState(); layout(); goStep(0); $('#hint').style.opacity=0;
 // a few bits so the intro ball looks filled
