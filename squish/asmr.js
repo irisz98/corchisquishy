@@ -135,12 +135,17 @@ export const R = {
              body(c, d, t, .26 * k, { lo: 150, hi: 360, amp: .5 * base, thump: 0 });
              crackle(c, d, t + .02, .4 * k, { rate: 140, clickMs: [.4, 1.4], hp: 900, bp: [1800, .7], lp: 3600, amp: .9, seedAmp: [.3, .7], curve: x => Math.sin(Math.PI * x) }); } },
   // one add-in knocking another inside the ball: a single dry plastic/glass tap, pitch by material (p.f), softer through jelly
-  clack:   { tier: 'ui', fn: (c, d, t, p) => { const f = (p.f || 1800) * rnd(.9, 1.12), n = p.double ? 2 : 1;
+  // one add-in knocking another inside the ball: a single dry tap, pitch by material (p.f); p.mat shapes the body:
+  // plastic (default), light (petals: thinner, brighter), chime (magic circles: a tiny ring), soft (soft tubes: dull, rounded), wood (buttons: short, woody)
+  clack:   { tier: 'ui', fn: (c, d, t, p) => { const m = p.mat || 'plastic', f = (p.f || 1800) * rnd(.9, 1.12), n = p.double ? 2 : 1;
+             const len = m === 'soft' ? .045 : m === 'wood' ? .02 : .028, lp = m === 'soft' ? 1500 : m === 'wood' ? 2200 : 3400, amp = m === 'light' ? .12 : m === 'soft' ? .13 : m === 'wood' ? .16 : .14;
              for (let i = 0; i < n; i++) { const tt = t + i * rnd(.018, .035), a = i ? .55 : 1;
-               const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = f; const g = c.createGain();
-               g.gain.setValueAtTime(.0001, tt); g.gain.exponentialRampToValueAtTime(.14 * a, tt + .0015); g.gain.exponentialRampToValueAtTime(.0001, tt + .028);
-               chain(o, biq(c, 'lowpass', 3400, .6), g, d); o.start(tt); o.stop(tt + .035);
-               tack(c, d, tt, f * 1.6, .1 * a, .006); } } },
+               const o = c.createOscillator(); o.type = m === 'soft' ? 'sine' : 'triangle'; o.frequency.value = f; const g = c.createGain();
+               g.gain.setValueAtTime(.0001, tt); g.gain.exponentialRampToValueAtTime(amp * a, tt + (m === 'soft' ? .004 : .0015)); g.gain.exponentialRampToValueAtTime(.0001, tt + len);
+               chain(o, biq(c, 'lowpass', lp, .6), g, d); o.start(tt); o.stop(tt + len + .01);
+               if (m !== 'soft') tack(c, d, tt, f * (m === 'wood' ? 1.2 : 1.6), (m === 'wood' ? .07 : .1) * a, .006);
+               if (m === 'chime' && !i) { const o2 = c.createOscillator(); o2.frequency.value = f * 2.4; const g2 = c.createGain();
+                 g2.gain.setValueAtTime(.0001, tt); g2.gain.exponentialRampToValueAtTime(.035, tt + .003); g2.gain.exponentialRampToValueAtTime(.0001, tt + .16); chain(o2, g2, d); o2.start(tt); o2.stop(tt + .18); } } } },
   blocks:  { tier: 'mat', fn: (c, d, t, p) => { const n = p.short ? 2 + (Math.random() * 2 | 0) : 4 + (Math.random() * 3 | 0);
              for (let i = 0; i < n; i++) { const tt = t + i * rnd(.025, .06), f = rnd(1300, 2400); const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = f;
                const g = c.createGain(); g.gain.setValueAtTime(.0001, tt); g.gain.exponentialRampToValueAtTime(rnd(.08, .16), tt + .002); g.gain.exponentialRampToValueAtTime(.0001, tt + .03);
