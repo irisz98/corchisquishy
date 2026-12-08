@@ -155,7 +155,7 @@ const ACC = [
   {id:'tube',    name:'Tube beads', e:'🍬', cost:9, n:8},
   {id:'gear',    name:'Daisy gears', e:'🌼', cost:10, n:4},
   {id:'snow',    name:'Snowflakes', e:'❄️', cost:9, n:4},
-  {id:'conch',   name:'Conches', e:'🐌', cost:11, n:3},
+  {id:'conch',   name:'Conches', e:'<svg viewBox="2 1 20 22" width="26" height="26" style="display:block;margin:-2px auto -2px" aria-hidden="true"><path d="M12 1.6 L9.4 6.2 L6.6 9.6 Q4.6 12.6 7.4 16 L11 21.6 Q12 22.9 12.8 21.5 L16.2 15.6 Q19.6 12 17.2 9.4 L14.6 6.2 Z" fill="#ffc4d8" stroke="#e57aa3" stroke-width="1.1" stroke-linejoin="round"/><path d="M10.3 4.9 L13.7 4.4 M8.8 7.6 L15.6 6.9 M6.9 10.4 L17.3 9.7" stroke="#e57aa3" stroke-width="1" fill="none" stroke-linecap="round"/><circle cx="7" cy="10.3" r="1" fill="#e57aa3"/><circle cx="17.2" cy="9.7" r="1" fill="#e57aa3"/><path d="M13 11.4 Q16.4 12.6 14.4 16.4 Q13 18.8 12.2 20.4 Q11.4 15.4 13 11.4 Z" fill="#fff3f7" stroke="#e57aa3" stroke-width=".8" stroke-linejoin="round"/></svg>', cost:11, n:3},
   {id:'ice',     name:'Ice blocks', e:'🧊', cost:12, n:4},
 ];
 const MAX_SCOOPS = 3, CAPACITY = 100;
@@ -319,7 +319,11 @@ function makeItem(kind){
         for(const s of [-1,1]) for(const t of [-1,1]){ const tw=new THREE.Mesh(new THREE.BoxGeometry(.055,.016,.01),m); const a=i*Math.PI/3; tw.position.set(Math.cos(a)*.08*s,Math.sin(a)*.08*s,0); tw.rotation.z=a+t*Math.PI/4; grp.add(tw); } }
       return grp; }
     case 'conch': { const grp=new THREE.Group(); const m=glow(physMat(pick(['#ffb3cf','#ffd0b0','#e6d4ff','#ffe8f2']),{roughness:.12,metalness:.15,iridescence:1,iridescenceIOR:1.7}),.15);
-      for(let i=0;i<8;i++){ const t=i/7; const r=.06*(1-t*.78); const a=t*Math.PI*3.4; const sp=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),m); sp.position.set(Math.cos(a)*.04*(1-t),t*.16,Math.sin(a)*.04*(1-t)); grp.add(sp); }
+      const prof=[[0,-.11],[.012,-.1],[.03,-.06],[.058,-.02],[.072,.01],[.068,.035],[.05,.05],[.042,.065],[.03,.08],[.022,.095],[.012,.112],[0,.125]].map(([x,y])=>new THREE.Vector2(x,y));
+      const body=new THREE.Mesh(new THREE.LatheGeometry(prof,18),m); grp.add(body);
+      for(let i=0;i<7;i++){ const a=i/7*Math.PI*2; const k=new THREE.Mesh(new THREE.SphereGeometry(.013,8,6),m); k.position.set(Math.cos(a)*.068,.03,Math.sin(a)*.068); grp.add(k); }
+      for(let j=0;j<3;j++){ const ring=new THREE.Mesh(new THREE.TorusGeometry([.046,.034,.024][j],.004,6,20),m); ring.rotation.x=Math.PI/2; ring.position.y=[.058,.074,.09][j]; grp.add(ring); }
+      grp.rotation.z=rnd(-.6,.6);
       return grp; }
     case 'ice': { const grp=new THREE.Group(); const m=glow(physMat(pick(['#9fe2ff','#c9b8ff','#ffb8d9','#9ff0d0','#fff0a0']),{transparent:true,opacity:.62,roughness:.02,ior:1.5,iridescence:.5}),.3);
       const b=new THREE.Mesh(new THREE.BoxGeometry(.16,.09,.08),m); grp.add(b);
