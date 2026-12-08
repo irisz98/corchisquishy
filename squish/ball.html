@@ -163,8 +163,8 @@ const FILLS = [
 ];
 // how much of the core shows through: real refraction (transmission) + blur (roughness) + milkiness
 const CLARITY = {
-  clear: {label:'Crystal clear', trans:1,   rough:.03, thick:1,   att:1.5, lift:.3,  bubbles:28},
-  milky: {label:'Milky',         trans:.88, rough:.32, thick:1.3, att:1.1, lift:.22, bubbles:16},
+  clear: {label:'Crystal clear', trans:1,   rough:.03, thick:1,   att:1.5, lift:.3,  bubbles:0},
+  milky: {label:'Milky',         trans:.88, rough:.32, thick:1.3, att:1.1, lift:.22, bubbles:0},
   frost: {label:'Frosty',        trans:.35, rough:.72, thick:1.6, att:.7,  lift:.15, bubbles:150},
 };
 // shimmer stirred into Vaseline / slime: fine glitter, or mica powder for a pearly sheen
@@ -282,7 +282,7 @@ const ICE_N=260; const iceMesh=new THREE.InstancedMesh(new THREE.IcosahedronGeom
 const ice0=[]; for(let i=0;i<ICE_N;i++){ const v=new THREE.Vector3().randomDirection().multiplyScalar(Math.cbrt(rnd(.05,1))*FR*.95); ice0.push({p:v,s:rnd(.5,1.4),q:new THREE.Quaternion().random()}); }
 iceMesh.renderOrder=5; jig.add(iceMesh);
 // tiny air bubbles trapped in the filling (lots in a slushie, a few in clear jelly)
-const BUB_N=150; const bubMesh=new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.55,roughness:0,clearcoat:1,envMapIntensity:3.2,emissive:0xffffff,emissiveIntensity:.25,depthWrite:false}),BUB_N);
+const BUB_N=150; const bubMesh=new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.3,roughness:0,clearcoat:1,envMapIntensity:3,depthWrite:false}),BUB_N);
 const bub0=[]; for(let i=0;i<BUB_N;i++){ const v=new THREE.Vector3().randomDirection().multiplyScalar(Math.cbrt(rnd(.08,1))*FR*.96); bub0.push({p:v,s:rnd(.008,.03)*(Math.random()<.15?1.8:1)}); }
 bubMesh.renderOrder=7; jig.add(bubMesh);
 // fine glitter stirred through the filling (shimmer = glitter)
