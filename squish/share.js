@@ -4,7 +4,7 @@
 export function shareURL() {
   const q = new URLSearchParams(location.search).get('share');
   if (q && /^https?:\/\//.test(q)) return q;
-  return location.href.split('#')[0];
+  return new URL('./', location.href).href;   // the Squishy Lab entrance page, whichever mode you made it in
 }
 // draws a rounded white tile with the QR code; needs lib/qrcode.js (global `qrcode`)
 export function drawQR(g, x, y, size, text = shareURL()) {

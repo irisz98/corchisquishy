@@ -69,7 +69,7 @@
 <canvas id="c"></canvas>
 
 <div class="top">
-  <div class="brand"><img class="logo" src="brand/corchi-logo-256.png" alt="corchi squishy"><span class="bt"><b>corchi squishy</b><small>Ball Lab</small></span><a class="modelink" href="index.html" title="Switch to the crispy squishy">🧈 Squishy</a></div>
+  <a class="brand" href="./" title="Back to Squishy Lab" style="text-decoration:none;color:inherit"><img class="logo" src="brand/corchi-logo-256.png" alt="corchi squishy"><span class="bt"><b>corchi squishy</b><small>Handmade Ball</small></span></a>
   <div class="steps" id="steps">
     <button data-go="0">1</button><button data-go="1">2</button><button data-go="2">3</button><button data-go="3">4</button>
   </div>
@@ -136,7 +136,7 @@
   <h1>Fill it.<br><em>Squeeze it.</em></h1>
   <p>A crispy core, a gooey filling and a spoonful of cute bits, sealed in a clear skin.</p>
   <button class="next" id="start">Start my ball</button>
-  <a class="next alt" href="index.html" style="display:block;text-decoration:none;margin-top:10px;max-width:340px;width:100%">Back to crispy squishy</a>
+  <a class="next alt" href="./" style="display:block;text-decoration:none;margin-top:10px;max-width:340px;width:100%">← Back to Squishy Lab</a>
   <div class="poweredby">by corchi squishy</div>
 </div>
 
@@ -307,6 +307,28 @@ const fillCols=new Float32Array(fill0.length); fillGeo.setAttribute('color',new 
 const fillNoise=new Float32Array(fill0.length/3); for(let i=0;i<fillNoise.length;i++){ const x=fill0[i*3],y=fill0[i*3+1],z=fill0[i*3+2]; fillNoise[i]=.5+.5*Math.sin(3.1*x+2.2*Math.sin(2.3*y+1.7*z)+1.4*Math.sin(1.9*z-2.6*x)); }
 const fillMat=new THREE.MeshPhysicalMaterial({vertexColors:true,color:0xffffff,transmission:1,thickness:.8,ior:1.36,roughness:.03,attenuationColor:new THREE.Color('#8fe3e6'),attenuationDistance:2.4,clearcoat:.5,clearcoatRoughness:.05,specularIntensity:1,depthWrite:false,side:THREE.FrontSide});
 const fillMesh=new THREE.Mesh(fillGeo,fillMat); fillMesh.renderOrder=6; jig.add(fillMesh);
+// mica powder: a flowing pearly sheen that drifts through the filling and shifts colour with the viewing angle.
+// It shares the filling's geometry, so it squashes with it; squeezing stirs it faster.
+const micaMat=new THREE.ShaderMaterial({ transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide,
+  uniforms:{ uTime:{value:0}, uCol:{value:new THREE.Color('#ffffff')}, uHolo:{value:1}, uAmt:{value:0} },
+  vertexShader:`varying vec3 vN; varying vec3 vV; varying vec3 vP;
+    void main(){ vP=position; vec4 mv=modelViewMatrix*vec4(position,1.0); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
+  fragmentShader:`uniform float uTime; uniform vec3 uCol; uniform float uHolo; uniform float uAmt; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+    vec3 hsv(float h,float s,float v){ vec3 k=clamp(abs(mod(h*6.0+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.); return v*mix(vec3(1.),k,s); }
+    void main(){
+      float fr=pow(1.0-abs(dot(normalize(vN),normalize(vV))),1.6);
+      vec3 q=vP*2.2; float t=uTime;
+      float flow=sin(q.x*1.7+t*0.9+sin(q.y*2.3-t*0.7))+sin(q.y*1.9-t*0.6+sin(q.z*2.1+t*0.8))+sin(q.z*1.5+t*0.5+sin(q.x*1.8-t));
+      flow=flow/3.0;
+      float band=smoothstep(0.15,0.9,0.5+0.5*sin(flow*5.0+t*0.4));                 // silky ribbons of sheen
+      float h=fract(flow*0.55+fr*0.7+t*0.03);
+      vec3 rainbow=hsv(h,0.55,1.0);
+      vec3 tint=mix(uCol, hsv(fract(h*0.35+0.0),0.35,1.0)*uCol*1.3, 0.35);       // a coloured mica keeps its colour, with a soft shift
+      vec3 c=mix(tint,rainbow,uHolo);
+      float a=uAmt*(0.18+0.55*band)*(0.45+0.9*fr);
+      gl_FragColor=vec4(c*a,a);
+    }` });
+const micaMesh=new THREE.Mesh(fillGeo,micaMat); micaMesh.renderOrder=8; micaMesh.visible=false; jig.add(micaMesh);
 // slushie ice crystals
 const ICE_N=260; const iceMesh=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.035,0),new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.75,roughness:.15,clearcoat:1,flatShading:true}),ICE_N);
 const ice0=[]; for(let i=0;i<ICE_N;i++){ const v=new THREE.Vector3().randomDirection().multiplyScalar(Math.cbrt(rnd(.05,1))*FR*.95); ice0.push({p:v,s:rnd(.5,1.4),q:new THREE.Quaternion().random()}); }
@@ -693,6 +715,7 @@ function applyShimmer(){
   const mica = on && S.shimmer==='mica';
   fillMat.iridescence = mica ? (sh.holo? 1 : .7) : 0; fillMat.iridescenceIOR=1.7; fillMat.iridescenceThicknessRange = sh.holo? [150,800] : [300,500];
   fillMat.sheen = mica ? .55 : 0; fillMat.sheenColor.set(mica ? (sh.holo?'#e9d9ff':sh.c) : '#000000'); fillMat.sheenRoughness=.3;
+  micaMesh.visible=mica; micaMat.uniforms.uHolo.value=sh.holo?1:0; micaMat.uniforms.uCol.value.set(sh.holo?'#ffffff':sh.c); micaMat.uniforms.uAmt.value=sh.holo?.9:1.05;
   dirty=true;
 }
 function applyState(){
@@ -1122,6 +1145,7 @@ function tick(now){
   holder.position.y=Math.sin(now/900)*.05;
   jv+=(-120*jw-8*jv)*dt; jw+=jv*dt*.06; jig.scale.set(1-jw*.5,1+jw,1-jw*.5); updateSquash(); updateHands(dt);
   camD+=(camDist*ZOOM.k-camD)*Math.min(1,dt*4); camera.position.set(0,camD*.2,camD*.98); camera.lookAt(0,0,0);
+  if(micaMesh.visible) micaMat.uniforms.uTime.value+=dt*(.8+squeeze*4+Math.min(2,Math.abs(jv)*.5)+Math.abs(vYaw)*20);
   glitterUniforms.uTime.value=now/1000; glitterUniforms.uSize.value=75*renderer.getPixelRatio(); fgMat.uniforms.uSize.value=42*renderer.getPixelRatio();
   updateDents(dt); updateShards(dt); updateBloom(dt); updateOoze(dt); updateSplats(dt); updateItems(dt); rattle(dt); updateGeometry();
   draw(); requestAnimationFrame(tick);
