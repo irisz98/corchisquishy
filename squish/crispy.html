@@ -536,7 +536,7 @@ function updateFlakes(dt){
 const audio = SND.audio;
 let fingerX = innerWidth/2;
 const panAt = x => clamp(((x ?? fingerX)/innerWidth)*2-1,-1,1)*.7;   // finger position -> left/right ear
-function sfxCrack(amount){ if(amount>=.95) SND.play('shatter',{pan:panAt()*.4,gap:.15}); else SND.play('crack',{amt:amount,pan:panAt(),gap:.07}); SND.haptic(amount>.5?[12,20,8]:8); }
+function sfxCrack(amount){ if(amount>=.95){ SND.play('shatter',{pan:panAt()*.4,gap:.15}); SND.haptic([25,25,40],true); } else { SND.play('crack',{amt:amount,pan:panAt(),gap:.07}); SND.haptic(amount>.5?[12,20,8]:8); } }
 function sfxSquish(short=false, amt=.5){ SND.play(FILLS[S.fill].id,{short,amt,pan:panAt(),gap:short?.09:.05}); if(FILLS[S.fill].id==='blocks') SND.haptic([6,10,6]); }
 function sfxPeel(amt=.5){ SND.play('peel',{amt,pan:panAt()}); }
 function sfxTick(){ SND.play('tap'); }
