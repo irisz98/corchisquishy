@@ -70,6 +70,10 @@ function bubble(c, dest, t, f = 700, amp = .3, len = .045, rise = 1.7) {
   const g = c.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(amp, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + len);
   chain(o, g, dest); o.start(t); o.stop(t + len + .02);
 }
+// sticky "tck": a tiny band-passed noise smack, the sound of thick goo letting go (no tonal chirp)
+function tack(c, dest, t, f = 600, amp = .3, len = .008) {
+  hiss(c, dest, t, len, [biq(c, 'bandpass', f, 1.8), biq(c, 'lowpass', 1600, .5)], [[0, 1], [.3, .5], [1, 0]], amp * 3);
+}
 // soft tonal blip (UI): sine with a gentle pitch glide and a 2nd partial
 function blip(c, dest, t, f0, f1, len, amp = .3, partial = .15) {
   for (const [m, a] of [[1, 1], [2, partial]]) { if (!a) continue;
@@ -117,8 +121,11 @@ export const R = {
              crackle(c, d, t, .2, { rate: 60, clickMs: [1, 5], hp: 200, bp: [900, 1], lp: 2200, amp: .7 }); body(c, d, t, .2, { lo: 160, hi: 260, amp: .3, thump: 70, thumpAmp: .2 }); } },
   clay:    { tier: 'mat', fn: (c, d, t, p) => { const k = p.short ? .6 : 1; body(c, d, t, .34 * k, { lo: 200, hi: 560, amp: 1, thump: p.short ? 0 : 85, thumpAmp: .18 });
              crackle(c, d, t + .03, .25 * k, { rate: 25, hp: 1500, bp: [2500, .8], lp: 5000, amp: .25 }); } },
-  vaseline:{ tier: 'mat', fn: (c, d, t, p) => { const k = p.short ? .6 : 1; squelch(c, d, t, .36 * k, { f0: 420, f1: 1100, q: 6, flutter: .6 });
-             body(c, d, t, .3 * k, { lo: 160, hi: 320, amp: .4, thump: 0 }); const n = p.short ? 1 : 2 + (Math.random() * 2 | 0); for (let i = 0; i < n; i++) bubble(c, d, t + rnd(.08, .3 * k), rnd(450, 900), .12); } },
+  // thick petroleum jelly: slow, low, dense press with a few soft sticky smacks; no bright bubbles
+  vaseline:{ tier: 'mat', fn: (c, d, t, p) => { const k = p.short ? .6 : 1;
+             body(c, d, t, .42 * k, { lo: 130, hi: 300, amp: 1, thump: p.short ? 0 : 75, thumpAmp: .14 });
+             squelch(c, d, t + .03, .38 * k, { f0: 200, f1: 460, flutter: .15, amp: .55, lp: 1200 });
+             const n = p.short ? 2 : 3 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) tack(c, d, t + rnd(.05, .38 * k), rnd(380, 760), rnd(.12, .25)); } },
   flour:   { tier: 'mat', fn: (c, d, t, p) => { const k = p.short ? .6 : 1; hiss(c, d, t, .38 * k, [biq(c, 'highpass', 180, .5), biq(c, 'lowpass', 900, .6)], [[0, 0], [.3, 1], [.7, .7], [1, 0]], 1.6);
              crackle(c, d, t, .34 * k, { rate: 160, clickMs: [.2, .8], hp: 2500, bp: null, lp: 6000, amp: .22, seedAmp: [.1, .5] }); } },
   coconut: { tier: 'mat', fn: (c, d, t, p) => { const k = p.short ? .6 : 1; squelch(c, d, t, .5 * k, { f0: 320, f1: 620, q: 4, flutter: .35, lp: 1600 });
@@ -128,8 +135,9 @@ export const R = {
                const g = c.createGain(); g.gain.setValueAtTime(.0001, tt); g.gain.exponentialRampToValueAtTime(rnd(.08, .16), tt + .002); g.gain.exponentialRampToValueAtTime(.0001, tt + .03);
                chain(o, biq(c, 'lowpass', 3000, .6), g, stereo(c, d, rnd(-.35, .35))); o.start(tt); o.stop(tt + .04); }
              body(c, d, t, .2, { lo: 180, hi: 300, amp: .35, thump: 0 }); } },
-  peel:    { tier: 'mat', fn: (c, d, t, p) => { const a = p.amt ?? .5; squelch(c, d, t, .3, { f0: 600 + 300 * a, f1: 1500 + 600 * a, q: 8, flutter: .7, lp: 3000, amp: .8 });
-             const n = 2 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) bubble(c, d, t + .05 + i * .06 * (1 - i * .1), rnd(1400, 2400), .08, .025, 1.3); } },
+  // finger lifting off sticky goo: a short run of low smacks that speed up as it lets go
+  peel:    { tier: 'mat', fn: (c, d, t, p) => { const a = p.amt ?? .5; body(c, d, t, .22, { lo: 160, hi: 340, amp: .45, thump: 0 });
+             let tt = t; const n = 3 + Math.round(3 * a); for (let i = 0; i < n; i++) { tack(c, d, tt, rnd(420, 820) * (1 + i * .05), rnd(.14, .26) * (1 - i / (n + 2))); tt += rnd(.05, .09) * (1 - i / (n + 1)); } } },
 
   // handmade ball
   ballVaseline: { tier: 'mat', fn: (c, d, t, p) => { const k = p.short ? .6 : 1; squelch(c, d, t, .4 * k, { f0: 360, f1: 950, q: 5, flutter: .55 });
@@ -152,7 +160,7 @@ export const R = {
 };
 
 // calibration gains (linear) measured by calibrate(): bring each recipe to its tier's loudness
-export let CAL = {"tap":0.4948,"step":0.2733,"select":0.5945,"scoop":0.1218,"undo":0.433,"nope":0.3368,"shutter":0.3449,"start":0.3499,"seal":0.2387,"drip":0.4567,"dipIn":0.1367,"dipOut":0.4178,"crack":0.1213,"shatter":0.1413,"clay":0.1374,"vaseline":0.2085,"flour":0.1425,"coconut":0.1397,"blocks":0.6447,"peel":0.3193,"ballVaseline":0.1669,"slush":0.1329,"slime":0.2289,"stretch":0.2954,"coreCrack":0.1296,"coreBurst":0.1785,"perlite":0.1109,"pop":0.4737,"knead":0.1237};
+export let CAL = {"tap":0.4948,"step":0.2733,"select":0.5945,"scoop":0.1218,"undo":0.433,"nope":0.3368,"shutter":0.3449,"start":0.3499,"seal":0.2387,"drip":0.4567,"dipIn":0.1367,"dipOut":0.4178,"crack":0.1213,"shatter":0.1413,"clay":0.1374,"vaseline":0.1576,"flour":0.1425,"coconut":0.1397,"blocks":0.6447,"peel":0.4894,"ballVaseline":0.1669,"slush":0.1329,"slime":0.2289,"stretch":0.2954,"coreCrack":0.1296,"coreBurst":0.1785,"perlite":0.1109,"pop":0.4737,"knead":0.1237};
 
 // ---------- runtime ----------
 let ctx = null, bus = null;
